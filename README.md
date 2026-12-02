@@ -1,1 +1,13 @@
 # BildWerk
+
+Eigene Android-App von Christian Hitzler zum Drucken von Fotos auf dem **Liene Photo Printer** (WLAN) – ohne Liene-App, ohne Konto, ohne Werbung, komplett auf Deutsch.
+
+- Verbindung per WLAN-Direkt (10.192.168.1:5556) oder im Heim-WLAN (mDNS `_hniot._tcp`)
+- Foto wählen oder aus der Galerie teilen, zuschneiden, Hoch/Quer, randlos oder mit Rand
+- Formate 4×6" und 4×7", Kopien, Druckfortschritt (Gelb, Magenta, Cyan, Schutzschicht)
+- Wartung: Druckkopf reinigen, weiterdrucken, Auftrag abbrechen
+- Updates über GitHub-Releases dieses Repos
+
+Gebaut ohne Gradle mit `build.sh` (aapt2 → javac → d8 → apksigner). Der Signatur-Schlüssel liegt nicht im Repo.
+
+Private App – nicht verbunden mit Liene oder Hannto.
