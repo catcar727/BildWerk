@@ -36,6 +36,10 @@ final class PrinterLink {
     private static final int ENC_AES = 5;
     private static final int CHUNK = 892;
 
+    /** true = Pearl über Bluetooth: kein Handshake, keine Verschlüsselung, Befehle mit Bindestrich. */
+    final boolean bt;
+    private static final int BT_JSON_CHUNK = 896;
+    private java.io.Closeable conn;
     private final Log log;
     private Events events;
     private Socket sock;
@@ -51,11 +55,11 @@ final class PrinterLink {
     String host;
     int port;
 
-    PrinterLink(Log log) { this.log = log; }
+    PrinterLink(Log log, boolean bt) { this.log = log; this.bt = bt; }
 
     void setEvents(Events e) { events = e; }
 
-    boolean isOpen() { return open && sock != null && sock.isConnected() && !sock.isClosed(); }
+    boolean isOpen() { return open && conn != null && (sock == null || (sock.isConnected() && !sock.isClosed())); }
 
     // ------------------------------------------------------------------ Verbindung
 
@@ -67,15 +71,28 @@ final class PrinterLink {
         s.setKeepAlive(true);
         s.connect(new InetSocketAddress(host, port), 8000);
         s.setSoTimeout(4000);
-        sock = s; in = s.getInputStream(); out = s.getOutputStream();
+        sock = s; conn = s; in = s.getInputStream(); out = s.getOutputStream();
         log.log("TCP verbunden, Handshake …");
         handshake();
         s.setSoTimeout(0);
+        startReader();
+    }
+
+    /** Bluetooth-Verbindung (bereits geöffneter RFCOMM-Kanal). */
+    void connectStreams(java.io.Closeable c, InputStream i, OutputStream o, String label) {
+        close();
+        host = label; port = 0;
+        conn = c; in = i; out = o; sn = 0;
+        startReader();
+        log.log("Bluetooth-Kanal offen ✓ (" + label + ")");
+    }
+
+    private void startReader() {
         open = true;
         reader = new Thread(this::readLoop, "printer-reader");
         reader.setDaemon(true);
         reader.start();
-        log.log("Verbunden & verschlüsselt ✓");
+        if (sock != null) log.log("Verbunden & verschlüsselt ✓");
     }
 
     private void handshake() throws IOException {
@@ -123,8 +140,8 @@ final class PrinterLink {
 
     void close() {
         open = false;
-        try { if (sock != null) sock.close(); } catch (IOException ignored) { }
-        sock = null;
+        try { if (conn != null) conn.close(); } catch (IOException ignored) { }
+        sock = null; conn = null;
         synchronized (answers) { answers.notifyAll(); }
     }
 
@@ -139,11 +156,22 @@ final class PrinterLink {
             o.put("id", id);
             o.put("method", method);
             o.put("params", params == null ? new JSONObject() : params);
-            o.put("spec_type", 0);
+            o.put("spec_type", bt ? 1 : 0);
             byte[] data = o.toString().getBytes(StandardCharsets.UTF_8);
             log.log("→ " + o);
-            if (data.length > 1008) throw new IOException("Befehl zu lang");
-            writeFrame(1, 6, 3, 0, 0, false, ENC_AES, aes(true, data));
+            if (bt) {
+                int total = (data.length + BT_JSON_CHUNK - 1) / BT_JSON_CHUNK;
+                synchronized (this) {
+                    for (int i = 0; i < total; i++) {
+                        int off = i * BT_JSON_CHUNK, len = Math.min(BT_JSON_CHUNK, data.length - off);
+                        byte[] part = java.util.Arrays.copyOfRange(data, off, off + len);
+                        rawWrite(frame(i + 1, 1, 6, 3, total, i + 1, false, 0, part));
+                    }
+                }
+            } else {
+                if (data.length > 1008) throw new IOException("Befehl zu lang");
+                writeFrame(1, 6, 3, 0, 0, false, ENC_AES, aes(true, data));
+            }
         } catch (org.json.JSONException e) { throw new IOException(e.getMessage()); }
         long end = System.currentTimeMillis() + timeoutMs;
         synchronized (answers) {
@@ -167,7 +195,8 @@ final class PrinterLink {
             byte[] body = new byte[4 + len];
             le32(body, 0, jobId);
             System.arraycopy(file, off, body, 4, len);
-            writeFrame(2, 6, 2, total, i + 1, true, ENC_AES, aes(true, body));
+            if (bt) rawWrite(frame(i + 1, 2, 6, 2, total, i + 1, true, 0, body));
+            else writeFrame(2, 6, 2, total, i + 1, true, ENC_AES, aes(true, body));
             if (p != null) p.on(off + len, file.length);
         }
         log.log("Datei vollständig gesendet");
@@ -181,7 +210,7 @@ final class PrinterLink {
             while (open) {
                 Frame f = readFrame();
                 if (f.interactive == 5) continue; // Herzschlag des Druckers
-                byte[] plain = trimZero(aes(false, f.body));
+                byte[] plain = (f.enc == ENC_AES && key != null) ? trimZero(aes(false, f.body)) : trimZero(f.body);
                 synchronized (textBuf) {
                     textBuf.write(plain, 0, plain.length);
                     String s = new String(textBuf.toByteArray(), StandardCharsets.UTF_8).trim();
@@ -205,7 +234,7 @@ final class PrinterLink {
         if (was) { log.log("Getrennt: " + why); if (events != null) events.onClosed(why); }
     }
 
-    static final class Frame { byte channel; int interactive; byte[] body; }
+    static final class Frame { byte channel; int interactive; int enc; byte[] body; }
 
     private Frame readFrame() throws IOException {
         // Anfang suchen: 7E 64 00
@@ -229,6 +258,7 @@ final class PrinterLink {
         Frame f = new Frame();
         f.channel = head[3];
         f.interactive = head[4];
+        f.enc = (flags >> 10) & 7;
         f.body = java.util.Arrays.copyOf(rest, len);
         return f;
     }
@@ -269,6 +299,11 @@ final class PrinterLink {
         out.flush();
     }
 
+    private synchronized void rawWrite(byte[] f) throws IOException {
+        out.write(f);
+        out.flush();
+    }
+
     private byte[] aes(boolean enc, byte[] data) throws IOException {
         try {
             Cipher c = Cipher.getInstance("AES/ECB/NoPadding");
@@ -298,6 +333,7 @@ final class PrinterLink {
         JSONObject e = a.optJSONObject("error");
         if (e != null) return e.optInt("code", -1);
         Object r = a.opt("result");
+        if (r instanceof JSONObject && ((JSONObject) r).has("error-code")) return ((JSONObject) r).optInt("error-code");
         if (r instanceof JSONObject && ((JSONObject) r).has("code")) return ((JSONObject) r).optInt("code");
         return a.optInt("code", 0);
     }

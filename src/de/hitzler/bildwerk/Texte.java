@@ -66,7 +66,27 @@ final class Texte {
         return "finished".equals(s) || "canceled".equals(s) || "aborted".equals(s);
     }
 
-    /** Papierformate (mediaSize-Code → Name, Breite, Höhe in Pixeln, Hochformat). */
-    static final int[][] FORMATE = {{5012, 1200, 1800}, {5013, 1200, 2100}, {5011, 1040, 1560}};
-    static final String[] FORMAT_NAMEN = {"4 × 6\" (10 × 15)", "4 × 7\" (10 × 18)", "3\" klein"};
+    /** Papierformate je Drucker: {media-size-Code, Breite, Höhe} im Hochformat. */
+    static final int[][][] FORMATE = {
+            {{5012, 1200, 1800}, {5013, 1200, 2100}},   // Liene Photo Printer (WLAN)
+            {{5011, 1040, 1560}, {5012, 1200, 2100}}    // Pearl N200 Pro (Bluetooth)
+    };
+    static final String[][] FORMAT_NAMEN = {
+            {"4 × 6\" (10 × 15)", "4 × 7\" (10 × 18)"},
+            {"2 × 3\" (5 × 7,6)", "4 × 7\" (10 × 18)"}
+    };
+
+    /** job-state des Pearl (IPP-Werte). */
+    static String pearlAuftrag(int s) {
+        switch (s) {
+            case 3: return "Wartet …";
+            case 4: return "Angehalten";
+            case 5: return "Druckt …";
+            case 6: return "Gestoppt – bitte Drucker prüfen";
+            case 7: return "Abgebrochen (Fehler)";
+            case 8: return "Abgebrochen";
+            case 9: return "Fertig ✓";
+            default: return "Status " + s;
+        }
+    }
 }

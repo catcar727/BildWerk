@@ -3,6 +3,12 @@ package de.hitzler.bildwerk;
 import android.Manifest;
 import android.app.Activity;
 import android.app.Dialog;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothManager;
+import android.bluetooth.BluetoothSocket;
+import android.content.BroadcastReceiver;
+import android.content.IntentFilter;
 import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
@@ -59,14 +65,17 @@ import java.net.Socket;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.Iterator;
+import java.util.Set;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
-    static final int REQ_PICK = 21, REQ_NOTIF = 22;
+    static final int REQ_PICK = 21, REQ_NOTIF = 22, REQ_BT = 23;
+    static final java.util.UUID SPP = java.util.UUID.fromString("00001101-0000-1000-8000-00805f9b34fb");
 
     final Handler ui = new Handler(Looper.getMainLooper());
     final ExecutorService bg = Executors.newSingleThreadExecutor();
@@ -87,6 +96,10 @@ public class MainActivity extends Activity {
     // Drucker
     final List<String> logLines = new ArrayList<>();
     PrinterLink link;
+    int ptype = 0; // 0 = Liene Photo Printer (WLAN), 1 = Pearl N200 Pro (Bluetooth)
+    TextView[] typeChips;
+    LinearLayout wlanBox, btBox, btList;
+    TextView cleanBtn;
     volatile boolean busy;
     TextView connState, connState2, infoText;
     View connDot, connDot2;
@@ -111,12 +124,9 @@ public class MainActivity extends Activity {
             android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
             version = pi.versionName; versionCode = pi.getLongVersionCode();
         } catch (Exception ignored) { }
-        link = new PrinterLink(this::log);
-        link.setEvents(new PrinterLink.Events() {
-            public void onEvent(JSONObject o) { ui.post(() -> onPrinterEvent(o)); }
-            public void onClosed(String why) { ui.post(() -> updateConn()); }
-        });
-        format = prefs.getInt("format", 0);
+        ptype = prefs.getInt("ptype", 0);
+        makeLink();
+        format = prefs.getInt("format" + ptype, 0);
         Window w = getWindow();
         if (Build.VERSION.SDK_INT >= 30) w.setDecorFitsSystemWindows(false);
         else w.getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
@@ -127,8 +137,46 @@ public class MainActivity extends Activity {
         showIntro();
         handleShare(getIntent());
         bg.execute(this::checkUpdate);
-        if (prefs.getBoolean("autoConnect", true) && prefs.getString("host", null) != null)
-            ui.postDelayed(() -> connect(prefs.getString("host", null), prefs.getInt("port", PrinterLink.DEFAULT_PORT), false), 1500);
+        if (prefs.getBoolean("autoConnect", true)) ui.postDelayed(() -> {
+            if (ptype == 1 && prefs.getString("btMac", null) != null && btAllowed()) connectBt(prefs.getString("btMac", null), false);
+            else if (ptype == 0 && prefs.getString("host", null) != null) connect(prefs.getString("host", null), prefs.getInt("port", PrinterLink.DEFAULT_PORT), false);
+        }, 1500);
+    }
+
+    void makeLink() {
+        if (link != null) link.close();
+        link = new PrinterLink(this::log, ptype == 1);
+        link.setEvents(new PrinterLink.Events() {
+            public void onEvent(JSONObject o) { ui.post(() -> onPrinterEvent(o)); }
+            public void onClosed(String why) { ui.post(() -> updateConn()); }
+        });
+    }
+
+    void setPrinterType(int t) {
+        if (busy) { toast("Bitte warten, bis der Druck fertig ist"); return; }
+        if (t != ptype) {
+            ptype = t;
+            prefs.edit().putInt("ptype", t).apply();
+            makeLink();
+            deviceInfo = null;
+            format = prefs.getInt("format" + ptype, 0);
+            if (infoText != null) infoText.setText("Verbinde dich, um Modell, Firmware und Papier zu sehen.");
+        }
+        if (t == 1 && !btAllowed()) askBt();
+        updatePrinterUi();
+        updatePrintUi();
+        updateConn();
+    }
+
+    void updatePrinterUi() {
+        if (typeChips == null) return;
+        for (int i = 0; i < 2; i++) Ui.setChip(this, typeChips[i], i == ptype);
+        wlanBox.setVisibility(ptype == 0 ? View.VISIBLE : View.GONE);
+        btBox.setVisibility(ptype == 1 ? View.VISIBLE : View.GONE);
+        cleanBtn.setVisibility(ptype == 0 ? View.VISIBLE : View.GONE);
+        View wl = (View) wlanBox.getTag();
+        if (wl != null) wl.setVisibility(ptype == 0 ? View.VISIBLE : View.GONE);
+        if (ptype == 1) refreshBonded();
     }
 
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); handleShare(i); }
@@ -331,10 +379,10 @@ public class MainActivity extends Activity {
         // Format
         LinearLayout c1 = section(p, "Papier");
         LinearLayout fr = row();
-        formatChips = new TextView[Texte.FORMATE.length];
+        formatChips = new TextView[2];
         for (int i = 0; i < formatChips.length; i++) {
             final int idx = i;
-            formatChips[i] = Ui.chip(this, Texte.FORMAT_NAMEN[i]);
+            formatChips[i] = Ui.chip(this, Texte.FORMAT_NAMEN[ptype][i]);
             formatChips[i].setOnClickListener(v -> setFormat(idx));
             fr.addView(formatChips[i], Ui.lpm(this, -2, -2, 0, 0, 6, 0));
         }
@@ -388,8 +436,8 @@ public class MainActivity extends Activity {
 
     void setFormat(int i) {
         format = i;
-        prefs.edit().putInt("format", i).apply();
-        int[] f = Texte.FORMATE[i];
+        prefs.edit().putInt("format" + ptype, i).apply();
+        int[] f = Texte.FORMATE[ptype][i];
         crop.aspect = f[2] / (float) f[1];
         crop.requestLayout(); crop.invalidate();
         updatePrintUi();
@@ -397,13 +445,15 @@ public class MainActivity extends Activity {
 
     void updatePrintUi() {
         if (formatChips == null) return;
-        int[] f = Texte.FORMATE[format];
+        if (format >= Texte.FORMATE[ptype].length) format = 0;
+        int[] f = Texte.FORMATE[ptype][format];
         crop.aspect = f[2] / (float) f[1];
-        for (int i = 0; i < formatChips.length; i++) Ui.setChip(this, formatChips[i], i == format);
+        for (int i = 0; i < formatChips.length; i++) { formatChips[i].setText(Texte.FORMAT_NAMEN[ptype][i]); Ui.setChip(this, formatChips[i], i == format); }
         orientChip.setText(crop.landscape ? "Querformat" : "Hochformat");
         borderChip.setText(crop.border ? "Weißer Rand" : "Randlos");
         Ui.setChip(this, orientChip, false); orientChip.setTextColor(Ui.GOLD);
         Ui.setChip(this, borderChip, false); borderChip.setTextColor(Ui.GOLD);
+        if (ptype == 1 && copies > 9) copies = 9;
         copiesText.setText(String.valueOf(copies));
         View root0 = (View) crop.getParent();
         View empty = root0.findViewWithTag("empty");
@@ -469,7 +519,8 @@ public class MainActivity extends Activity {
         if (busy) return;
         busy = true;
         updatePrintUi();
-        final int[] f = Texte.FORMATE[format];
+        final int[] f = Texte.FORMATE[ptype][format];
+        final boolean pearl = ptype == 1;
         final int n = copies;
         setProgress("Bild wird vorbereitet …", -1);
         Bitmap out = crop.render(photo, f[1], f[2]);
@@ -483,9 +534,14 @@ public class MainActivity extends Activity {
                 log("Druckbild " + f[1] + "×" + f[2] + ", " + jpg.length + " Bytes, " + n + " Kopie(n)");
                 if (!link.isOpen()) {
                     setProgress("Verbinde mit dem Drucker …", -1);
-                    doConnect(prefs.getString("host", PrinterLink.DIRECT_IP), prefs.getInt("port", PrinterLink.DEFAULT_PORT));
+                    if (pearl) {
+                        String mac = prefs.getString("btMac", null);
+                        if (mac == null) throw new Exception("Bitte zuerst unter „Drucker“ den Pearl auswählen");
+                        doConnectBt(mac);
+                    } else doConnect(prefs.getString("host", PrinterLink.DIRECT_IP), prefs.getInt("port", PrinterLink.DEFAULT_PORT));
                 }
                 setProgress("Druckauftrag wird angelegt …", -1);
+                if (pearl) { printPearl(jpg, n, f[0]); return; }
                 JSONObject params = new JSONObject();
                 params.put("channel", 31264);
                 params.put("code", 0);
@@ -520,6 +576,52 @@ public class MainActivity extends Activity {
                 ui.post(() -> { updatePrintUi(); updateConn(); setProgress("Nicht gedruckt: " + m, 0); });
             }
         });
+    }
+
+    /** Druck auf dem Pearl N200 Pro (Bluetooth, Befehle mit Bindestrich). */
+    void printPearl(byte[] jpg, int n, int media) throws Exception {
+        JSONObject params = new JSONObject();
+        params.put("channel", 14864);
+        params.put("copies", n);
+        params.put("document-format", 9);
+        params.put("document-name", "bildwerk_" + System.currentTimeMillis() + ".jpg");
+        params.put("file-size", jpg.length);
+        params.put("job-type", 0);
+        params.put("media-size", media);
+        params.put("media-type", 3000);
+        JSONObject a = link.call("print-job", params, 10000);
+        int code = PrinterLink.errorCode(a);
+        Object jid = find(a.opt("result"), "job-id");
+        if (jid == null) jid = find(a.opt("result"), "job_id");
+        if (code != 0 || !(jid instanceof Number) || ((Number) jid).intValue() == 0)
+            throw new Exception(code != 0 ? Texte.fehler(code) : "Drucker hat keinen Auftrag angelegt");
+        int jobId = ((Number) jid).intValue();
+        prefs.edit().putInt("lastJob", jobId).apply();
+        link.sendFile(jobId, jpg, (d, t) -> setProgress("Bild wird per Bluetooth gesendet … " + (d * 100 / t) + " %", d / (float) t * 0.6f));
+        long end = System.currentTimeMillis() + 4 * 60_000;
+        int last = -1;
+        setProgress("Drucker arbeitet …", 0.62f);
+        while (System.currentTimeMillis() < end && link.isOpen()) {
+            try {
+                JSONObject p = new JSONObject();
+                p.put("job-id", jobId);
+                JSONObject r = link.call("get-job-info", p, 6000);
+                int ec = PrinterLink.errorCode(r);
+                if (ec != 0) { finishPrint("Problem: " + Texte.fehler(ec) + " – beheben, dann unter „Drucker“ → „Weiterdrucken“.", false); return; }
+                Object st = find(r.opt("result"), "job-state");
+                if (st instanceof Number) {
+                    int sv = ((Number) st).intValue();
+                    if (sv != last) { last = sv; log("Auftrag " + jobId + ": job-state " + sv); }
+                    Object done = find(r.opt("result"), "printing-page-number");
+                    if (done == null) done = find(r.opt("result"), "prt-copies");
+                    String extra = (done instanceof Number && n > 1) ? "  (" + done + " von " + n + ")" : "";
+                    setProgress(Texte.pearlAuftrag(sv) + extra, sv == 9 ? 1f : sv == 5 ? 0.8f : 0.65f);
+                    if (sv >= 7) { finishPrint(Texte.pearlAuftrag(sv), sv == 9); return; }
+                }
+            } catch (Exception e) { log("Statusabfrage: " + e.getMessage()); }
+            try { Thread.sleep(1500); } catch (InterruptedException e) { break; }
+        }
+        finishPrint(link.isOpen() ? "Gesendet ✓ – der Drucker meldet keinen Status mehr." : "Gesendet ✓ – Verbindung danach getrennt.", true);
     }
 
     /** Fortschritt eines Auftrags abfragen, bis er fertig ist. */
@@ -562,6 +664,8 @@ public class MainActivity extends Activity {
         if (err instanceof Number && ((Number) err).intValue() != 0 && infoText != null)
             log("Meldung des Druckers: " + Texte.fehler(((Number) err).intValue()));
     }
+
+    static Object first(Object o, String a, String b) { Object r = find(o, a); return r != null ? r : find(o, b); }
 
     /** Sucht rekursiv den ersten Wert zu einem Schlüssel. */
     static Object find(Object o, String key) {
@@ -612,6 +716,153 @@ public class MainActivity extends Activity {
         throw new Exception(first == null ? "Unbekannter Fehler" : first.getMessage());
     }
 
+    boolean btAllowed() {
+        return Build.VERSION.SDK_INT < 31 || checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    void askBt() {
+        if (Build.VERSION.SDK_INT >= 31)
+            requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN}, REQ_BT);
+    }
+
+    BluetoothAdapter adapter() {
+        BluetoothManager bm = getSystemService(BluetoothManager.class);
+        return bm == null ? null : bm.getAdapter();
+    }
+
+    String devName(BluetoothDevice d) {
+        try { String n = d.getName(); return n == null ? d.getAddress() : n; } catch (SecurityException e) { return d.getAddress(); }
+    }
+
+    /** Blockierend: RFCOMM-Kanal (seriell) zum Pearl öffnen. */
+    @SuppressWarnings("MissingPermission")
+    void doConnectBt(String mac) throws Exception {
+        BluetoothAdapter ad = adapter();
+        if (ad == null) throw new Exception("Dieses Handy hat kein Bluetooth");
+        if (!btAllowed()) throw new Exception("Bluetooth-Berechtigung fehlt – bitte erlauben");
+        if (!ad.isEnabled()) throw new Exception("Bluetooth ist ausgeschaltet");
+        BluetoothDevice dev = ad.getRemoteDevice(mac);
+        try { ad.cancelDiscovery(); } catch (SecurityException ignored) { }
+        String name = devName(dev);
+        log("Bluetooth: verbinde mit " + name + " (" + mac + ") …");
+        Exception last = null;
+        for (int attempt = 0; attempt < 2; attempt++) {
+            BluetoothSocket s = null;
+            try {
+                s = attempt == 0 ? dev.createInsecureRfcommSocketToServiceRecord(SPP) : dev.createRfcommSocketToServiceRecord(SPP);
+                s.connect();
+                link.connectStreams(s, s.getInputStream(), s.getOutputStream(), name);
+                prefs.edit().putString("btMac", mac).putString("btName", name).apply();
+                ui.post(this::updateConn);
+                loadDeviceInfo();
+                return;
+            } catch (Exception e) {
+                last = e;
+                log("Bluetooth-Versuch " + (attempt + 1) + " fehlgeschlagen: " + e.getMessage());
+                try { if (s != null) s.close(); } catch (Exception ignored) { }
+            }
+        }
+        throw new Exception(last == null ? "Unbekannter Fehler" : last.getMessage());
+    }
+
+    void connectBt(String mac, boolean showResult) {
+        if (mac == null || busy) return;
+        busy = true;
+        ui.post(() -> { connState.setText("Verbinde …"); if (connState2 != null) connState2.setText("Verbinde per Bluetooth …"); });
+        bg.execute(() -> {
+            String err = null;
+            try { doConnectBt(mac); } catch (Exception e) { err = e.getMessage(); }
+            busy = false;
+            final String m = err;
+            ui.post(() -> {
+                updateConn();
+                updatePrintUi();
+                if (m != null && showResult) confirmSheet("Keine Bluetooth-Verbindung", "Fehler: " + m + "\n\nPrüfe bitte:\n•  Pearl ist eingeschaltet und in der Nähe\n•  Die Liene-App ist geschlossen (sie hält sonst die Verbindung)\n•  Der Pearl ist in den Bluetooth-Einstellungen gekoppelt", "Bluetooth öffnen", this::openBt);
+                else if (m == null && showResult) toast("Mit dem Pearl verbunden");
+            });
+        });
+    }
+
+    void openBt() {
+        try { startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS)); } catch (Exception ignored) { }
+    }
+
+    @SuppressWarnings("MissingPermission")
+    void refreshBonded() {
+        if (btList == null) return;
+        btList.removeAllViews();
+        BluetoothAdapter ad = adapter();
+        if (ad == null) { btList.addView(Ui.text(this, "Kein Bluetooth vorhanden.", 13, Ui.MUTED, Ui.REG)); return; }
+        if (!btAllowed()) {
+            TextView b = Ui.button(this, "Bluetooth-Zugriff erlauben", true);
+            b.setOnClickListener(v -> askBt());
+            btList.addView(b);
+            return;
+        }
+        if (!ad.isEnabled()) { btList.addView(Ui.text(this, "Bluetooth ist aus – bitte einschalten.", 13, Ui.MUTED, Ui.REG)); return; }
+        List<BluetoothDevice> liene = new ArrayList<>(), other = new ArrayList<>();
+        try {
+            for (BluetoothDevice d : ad.getBondedDevices()) {
+                String n = devName(d).toLowerCase(Locale.ROOT);
+                if (n.contains("liene") || n.contains("pearl") || n.contains("n200") || n.contains("jiyin") || n.contains("printer")) liene.add(d); else other.add(d);
+            }
+        } catch (SecurityException e) { log("Gekoppelte Geräte: " + e.getMessage()); }
+        if (liene.isEmpty()) btList.addView(Ui.text(this, "Kein gekoppelter Pearl gefunden. Unten „Neue Geräte suchen“ oder in den Bluetooth-Einstellungen koppeln.", 13, Ui.MUTED, Ui.REG));
+        String saved = prefs.getString("btMac", null);
+        for (BluetoothDevice d : liene) addBtButton(d, d.getAddress().equals(saved));
+        if (!other.isEmpty()) {
+            TextView more = Ui.text(this, "Andere gekoppelte Geräte anzeigen (" + other.size() + ")", 13, Ui.GOLD, Ui.SEMI);
+            more.setPadding(0, dp(12), 0, dp(4));
+            more.setOnClickListener(v -> { btList.removeView(more); for (BluetoothDevice d : other) addBtButton(d, d.getAddress().equals(saved)); });
+            btList.addView(more);
+        }
+    }
+
+    void addBtButton(BluetoothDevice d, boolean primary) {
+        TextView b = Ui.button(this, devName(d) + (primary ? "  ✓" : ""), primary);
+        b.setOnClickListener(v -> connectBt(d.getAddress(), true));
+        btList.addView(b, Ui.lpm(this, -1, -2, 0, 8, 0, 0));
+    }
+
+    BroadcastReceiver btFound;
+
+    @SuppressWarnings("MissingPermission")
+    void discoverBt() {
+        BluetoothAdapter ad = adapter();
+        if (ad == null || !ad.isEnabled()) { toast("Bitte Bluetooth einschalten"); return; }
+        if (Build.VERSION.SDK_INT < 31) { toast("Bitte den Pearl in den Bluetooth-Einstellungen koppeln"); openBt(); return; }
+        if (checkSelfPermission(Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED) { askBt(); return; }
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        TextView head = Ui.text(this, "Suche läuft (12 Sekunden) …", 13, Ui.MUTED, Ui.REG);
+        box.addView(head);
+        btList.addView(box, Ui.lpm(this, -1, -2, 0, 12, 0, 0));
+        final Set<String> seen = new HashSet<>();
+        if (btFound != null) try { unregisterReceiver(btFound); } catch (Exception ignored) { }
+        btFound = new BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent i) {
+                BluetoothDevice d = Build.VERSION.SDK_INT >= 33 ? i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE, BluetoothDevice.class) : i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
+                if (d == null || !seen.add(d.getAddress())) return;
+                String n = devName(d);
+                log("Bluetooth gefunden: " + n);
+                String l = n.toLowerCase(Locale.ROOT);
+                if (!(l.contains("liene") || l.contains("pearl") || l.contains("n200") || l.contains("jiyin"))) return;
+                TextView b = Ui.button(MainActivity.this, n + "  ·  verbinden", false);
+                b.setOnClickListener(v -> connectBt(d.getAddress(), true));
+                box.addView(b, Ui.lpm(MainActivity.this, -1, -2, 0, 8, 0, 0));
+            }
+        };
+        IntentFilter f = new IntentFilter(BluetoothDevice.ACTION_FOUND);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(btFound, f, Context.RECEIVER_EXPORTED); else registerReceiver(btFound, f);
+        try { ad.startDiscovery(); } catch (SecurityException e) { head.setText("Suche nicht erlaubt"); }
+        ui.postDelayed(() -> {
+            try { ad.cancelDiscovery(); } catch (SecurityException ignored) { }
+            try { unregisterReceiver(btFound); } catch (Exception ignored) { }
+            btFound = null;
+            head.setText(box.getChildCount() > 1 ? "Gefunden – antippen zum Verbinden:" : "Kein Pearl gefunden. Ist er eingeschaltet? Notfalls in den Bluetooth-Einstellungen koppeln.");
+        }, 12000);
+    }
+
     void connect(String host, int port, boolean showResult) {
         if (host == null || busy) return;
         busy = true;
@@ -649,13 +900,24 @@ public class MainActivity extends Activity {
         connState.setTextColor(on ? Ui.GOLD : Ui.MUTED);
         connDot.setBackground(Ui.round(on ? 0xFF7BC47F : 0xFF6B6455, dp(4), 0, 0));
         if (connState2 != null) {
-            connState2.setText(on ? "Verbunden mit " + link.host + ":" + link.port : "Nicht verbunden");
+            connState2.setText(on ? "Verbunden mit " + link.host + (link.bt ? "" : ":" + link.port) : "Nicht verbunden");
             connDot2.setBackground(Ui.round(on ? 0xFF7BC47F : 0xFF6B6455, dp(6), 0, 0));
         }
         if (infoText != null && !on) infoText.setText("Verbinde dich, um Modell, Firmware und Papier zu sehen.");
     }
 
     void loadDeviceInfo() {
+        if (link.bt) {
+            try {
+                JSONObject a = link.call("get-prop", PrinterLink.arr("model", "mac-address", "serial-number", "firmware-revision", "hardware-revision", "media-size", "auto-off-interval"), 6000);
+                JSONObject s = null;
+                try { s = link.call("get-prop", PrinterLink.arr("printer-state", "printer-sub-state", "printer-state-alerts", "media-size", "battery"), 6000); } catch (Exception e) { log("Status: " + e.getMessage()); }
+                deviceInfo = a;
+                final JSONObject st = s;
+                ui.post(() -> showDeviceInfo(a, st));
+            } catch (Exception e) { log("Geräteinfo: " + e.getMessage()); }
+            return;
+        }
         try {
             JSONObject a = link.call("get_prop", PrinterLink.arr("device_info"), 5000);
             JSONObject s = null;
@@ -668,21 +930,29 @@ public class MainActivity extends Activity {
 
     void showDeviceInfo(JSONObject info, JSONObject status) {
         StringBuilder sb = new StringBuilder();
-        Object model = find(info, "model"), fw = find(info, "fw_ver"), sn = find(info, "sn_all"), media = find(info, "media_size");
-        Object off = find(info, "auto_off_interval");
+        Object model = find(info, "model"), fw = first(info, "fw_ver", "firmware-revision"), sn = first(info, "sn_all", "serial-number"), media = first(info, "media_size", "media-size");
+        Object off = first(info, "auto_off_interval", "auto-off-interval");
         if (model != null) sb.append("Modell: ").append(model).append('\n');
         if (fw != null) sb.append("Firmware: ").append(fw).append('\n');
         if (sn != null) sb.append("Seriennummer: ").append(sn).append('\n');
         if (media instanceof Number) {
             int m = ((Number) media).intValue();
-            for (int i = 0; i < Texte.FORMATE.length; i++) if (Texte.FORMATE[i][0] == m) {
-                sb.append("Eingelegtes Papier: ").append(Texte.FORMAT_NAMEN[i]).append('\n');
+            for (int i = 0; i < Texte.FORMATE[ptype].length; i++) if (Texte.FORMATE[ptype][i][0] == m) {
+                sb.append("Eingelegtes Papier: ").append(Texte.FORMAT_NAMEN[ptype][i]).append('\n');
                 if (!busy) setFormat(i);
             }
         }
         if (off != null) sb.append("Auto-Aus: ").append(off).append('\n');
         if (status != null) {
-            Object bat = find(status, "battery"), err = find(status, "error"), cat = find(status, "category");
+            Object bat = find(status, "battery"), err = first(status, "error", "error-code"), cat = first(status, "category", "printer-state");
+            Object alerts = find(status, "printer-state-alerts");
+            if (alerts instanceof JSONArray && ((JSONArray) alerts).length() > 0) {
+                JSONArray al = (JSONArray) alerts;
+                for (int i = 0; i < al.length(); i++) {
+                    Object x = al.opt(i);
+                    sb.append("Meldung: ").append(x instanceof Number ? Texte.fehler(((Number) x).intValue()) : String.valueOf(x)).append('\n');
+                }
+            }
             if (bat instanceof Number && ((Number) bat).intValue() > 0) sb.append("Akku: ").append(bat).append(" %\n");
             if (err instanceof Number && ((Number) err).intValue() != 0) sb.append("Meldung: ").append(Texte.fehler(((Number) err).intValue())).append('\n');
             else if (cat != null) sb.append("Zustand: ").append(cat).append('\n');
@@ -697,6 +967,19 @@ public class MainActivity extends Activity {
         LinearLayout p = new LinearLayout(this);
         ScrollView sv = scrollPage(p);
 
+        LinearLayout ct = section(p, "Welcher Drucker?");
+        typeChips = new TextView[2];
+        String[] tn = {"Fotodrucker (WLAN)", "Pearl N200 Pro (Bluetooth)"};
+        LinearLayout tr = new LinearLayout(this);
+        tr.setOrientation(LinearLayout.VERTICAL);
+        for (int i = 0; i < 2; i++) {
+            final int idx = i;
+            typeChips[i] = Ui.chip(this, tn[i]);
+            typeChips[i].setOnClickListener(v -> setPrinterType(idx));
+            tr.addView(typeChips[i], Ui.lpm(this, -1, -2, 0, i == 0 ? 0 : 8, 0, 0));
+        }
+        ct.addView(tr);
+
         LinearLayout c0 = section(p, "Verbindung");
         LinearLayout sr = row();
         connDot2 = new View(this);
@@ -704,19 +987,42 @@ public class MainActivity extends Activity {
         connState2 = Ui.text(this, "", 15, Ui.TEXT, Ui.SEMI);
         sr.addView(connState2, new LinearLayout.LayoutParams(0, -2, 1));
         c0.addView(sr);
+        wlanBox = new LinearLayout(this);
+        wlanBox.setOrientation(LinearLayout.VERTICAL);
+        btBox = new LinearLayout(this);
+        btBox.setOrientation(LinearLayout.VERTICAL);
         TextView direct = Ui.button(this, "Verbinden (WLAN-Direkt)", true);
         direct.setOnClickListener(v -> connect(PrinterLink.DIRECT_IP, PrinterLink.DEFAULT_PORT, true));
-        c0.addView(direct, Ui.lpm(this, -1, -2, 0, 14, 0, 0));
+        wlanBox.addView(direct, Ui.lpm(this, -1, -2, 0, 14, 0, 0));
         TextView wifi = Ui.button(this, "WLAN-Einstellungen", false);
         TextView disc = Ui.button(this, "Trennen", false);
         wifi.setOnClickListener(v -> openWifi());
         disc.setOnClickListener(v -> { link.close(); updateConn(); });
-        addPair(c0, wifi, disc, 10);
+        addPair(wlanBox, wifi, disc, 10);
+        c0.addView(wlanBox);
 
-        LinearLayout c1 = section(p, "So verbindest du dich");
+        // Bluetooth (Pearl)
+        btList = new LinearLayout(this);
+        btList.setOrientation(LinearLayout.VERTICAL);
+        btBox.addView(Ui.text(this, "Gekoppelte Drucker – antippen zum Verbinden:", 13, Ui.MUTED, Ui.REG), Ui.lpm(this, -1, -2, 0, 14, 0, 4));
+        btBox.addView(btList);
+        TextView scan = Ui.button(this, "Neue Geräte suchen", false);
+        scan.setOnClickListener(v -> discoverBt());
+        btBox.addView(scan, Ui.lpm(this, -1, -2, 0, 12, 0, 0));
+        TextView bts = Ui.button(this, "Bluetooth-Einstellungen", false);
+        TextView disc2 = Ui.button(this, "Trennen", false);
+        bts.setOnClickListener(v -> openBt());
+        disc2.setOnClickListener(v -> { link.close(); updateConn(); });
+        addPair(btBox, bts, disc2, 10);
+        btBox.addView(Ui.text(this, "Tipp: Liene-App vorher schließen – ein Bluetooth-Drucker kann nur mit einer App gleichzeitig sprechen.", 12, Ui.MUTED, Ui.REG), Ui.lpm(this, -1, -2, 0, 12, 0, 0));
+        c0.addView(btBox);
+
+        LinearLayout wl = new LinearLayout(this);
+        wl.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout c1 = section(wl, "So verbindest du dich");
         c1.addView(Ui.text(this, "1.  Drucker einschalten\n2.  Liene-App schließen (sonst blockiert sie den Drucker)\n3.  In den WLAN-Einstellungen mit „Liene Photo Printer [006G]“ verbinden – das Passwort steht in der Liene-App unter „Direktverbindung (WLAN)“ oder auf dem Drucker\n4.  Android meldet „Kein Internet“ → „Verbunden bleiben“ wählen\n5.  Zurück in BildWerk → „Verbinden (WLAN-Direkt)“", 14, Ui.TEXT, Ui.REG));
 
-        LinearLayout c2 = section(p, "Im Heim-WLAN suchen");
+        LinearLayout c2 = section(wl, "Im Heim-WLAN suchen");
         c2.addView(Ui.text(this, "Falls der Drucker mit deinem Heim-WLAN verbunden ist.", 12, Ui.MUTED, Ui.REG));
         TextView search = Ui.button(this, "Drucker suchen", false);
         search.setOnClickListener(v -> discover());
@@ -744,6 +1050,8 @@ public class MainActivity extends Activity {
             connect(ip, port, true);
         });
         c2.addView(manual, Ui.lpm(this, -1, -2, 0, 10, 0, 0));
+        p.addView(wl);
+        wlanBox.setTag(wl);
 
         LinearLayout c3 = section(p, "Drucker-Infos");
         infoText = Ui.text(this, "Verbinde dich, um Modell, Firmware und Papier zu sehen.", 14, Ui.TEXT, Ui.REG);
@@ -754,13 +1062,21 @@ public class MainActivity extends Activity {
 
         LinearLayout c4 = section(p, "Wartung");
         TextView clean = Ui.button(this, "Druckkopf reinigen", false);
+        cleanBtn = clean;
         clean.setOnClickListener(v -> confirmSheet("Druckkopf reinigen?", "Lege dafür das Reinigungsblatt ein, falls dein Drucker eines verlangt. Der Drucker zieht das Blatt einmal durch.", "Reinigen", () -> simple("clean_eng", new JSONObject(), "Reinigung gestartet")));
         TextView resume = Ui.button(this, "Weiterdrucken", false);
-        resume.setOnClickListener(v -> simple("resume_printer", new JSONArray(), "Drucker setzt fort"));
-        addPair(c4, clean, resume, 0);
+        resume.setOnClickListener(v -> simple(link.bt ? "resume-printer" : "resume_printer", new JSONArray(), "Drucker setzt fort"));
+        c4.addView(clean);
+        c4.addView(resume, Ui.lpm(this, -1, -2, 0, 10, 0, 0));
         TextView cancel = Ui.button(this, "Aktuellen Auftrag abbrechen", false);
-        cancel.setOnClickListener(v -> simple("cancel_job", PrinterLink.arr(prefs.getInt("lastJob", 0)), "Auftrag abgebrochen"));
+        cancel.setOnClickListener(v -> {
+            int job = prefs.getInt("lastJob", 0);
+            Object params = PrinterLink.arr(job);
+            if (link.bt) { JSONObject o = new JSONObject(); try { o.put("job-id", job); } catch (Exception ignored) { } params = o; }
+            simple(link.bt ? "cancel-job" : "cancel_job", params, "Auftrag abgebrochen");
+        });
         c4.addView(cancel, Ui.lpm(this, -1, -2, 0, 10, 0, 0));
+        updatePrinterUi();
         return sv;
     }
 
@@ -994,7 +1310,7 @@ public class MainActivity extends Activity {
         catch (Exception x) { toast("Bitte in den Android-Einstellungen erlauben"); }
     }
 
-    @Override public void onRequestPermissionsResult(int rc, String[] p, int[] g) { refreshPermStatus(); }
+    @Override public void onRequestPermissionsResult(int rc, String[] p, int[] g) { refreshPermStatus(); if (rc == REQ_BT) refreshBonded(); }
 
     // ------------------------------------------------------------------ Feedback
 
@@ -1102,11 +1418,12 @@ public class MainActivity extends Activity {
         logo.setImageResource(R.drawable.logo);
         b.addView(logo, new LinearLayout.LayoutParams(dp(84), dp(84)));
         b.addView(Ui.text(this, titleWithVersion("BildWerk", 0.4f), 34, Ui.TEXT, Ui.XBOLD), Ui.lpm(this, -2, -2, 0, 10, 0, 0));
-        b.addView(Ui.text(this, firstStart ? "Willkommen! Deine eigene Druck-App für den Liene Photo Printer:" : "Das kann BildWerk:", 16, Ui.MUTED, Ui.REG), Ui.lpm(this, -1, -2, 0, 4, 0, 22));
+        b.addView(Ui.text(this, firstStart ? "Willkommen! Deine eigene Druck-App für deine Liene-Drucker:" : "Das kann BildWerk:", 16, Ui.MUTED, Ui.REG), Ui.lpm(this, -1, -2, 0, 4, 0, 22));
         String[][] feats = {
+                {"Zwei Drucker", "Liene Photo Printer über WLAN und Pearl N200 Pro über Bluetooth – einfach unter „Drucker“ wählen."},
                 {"Direkt drucken", "Ohne Liene-App, ohne Konto, ohne Werbung – BildWerk spricht selbst mit dem Drucker."},
                 {"Bild perfekt platzieren", "Verschieben, zoomen, Hoch- oder Querformat, randlos oder mit weißem Rand."},
-                {"Papierformate", "4 × 6\" und 4 × 7\" – wird nach dem Verbinden automatisch erkannt."},
+                {"Papierformate", "Fotodrucker: 4 × 6\" und 4 × 7\" · Pearl: 2 × 3\" und 4 × 7\" – wird nach dem Verbinden erkannt."},
                 {"Kopien & Fortschritt", "Bis zu 20 Kopien, und du siehst jeden Druckschritt: Gelb, Magenta, Cyan, Schutzschicht."},
                 {"Aus der Galerie teilen", "Foto in der Galerie teilen → BildWerk wählen → drucken."},
                 {"Wartung", "Druckkopf reinigen, nach einer Störung weiterdrucken, Aufträge abbrechen."},
@@ -1126,7 +1443,7 @@ public class MainActivity extends Activity {
         }
         LinearLayout nw = Ui.card(this);
         nw.addView(Ui.text(this, "Neu in Version " + version, 15, Ui.GOLD, Ui.SEMI));
-        nw.addView(Ui.text(this, "•  Erste Testversion für den Liene Photo Printer (WLAN)\n•  Wenn etwas hakt: Einstellungen → Verbindungsprotokoll → an Claude schicken", 14, Ui.TEXT, Ui.REG), Ui.lpm(this, -1, -2, 0, 6, 0, 0));
+        nw.addView(Ui.text(this, "•  Neu: Liene Pearl N200 Pro über Bluetooth (Drucker → „Pearl N200 Pro“)\n•  Papierformate passend zum gewählten Drucker\n•  Wenn etwas hakt: Einstellungen → Verbindungsprotokoll → an Claude schicken", 14, Ui.TEXT, Ui.REG), Ui.lpm(this, -1, -2, 0, 6, 0, 0));
         b.addView(nw, Ui.lpm(this, -1, -2, 0, 10, 0, 0));
         if (firstStart) {
             LinearLayout pc = Ui.card(this);

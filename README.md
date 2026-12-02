@@ -2,6 +2,7 @@
 
 Eigene Android-App von Christian Hitzler zum Drucken von Fotos auf dem **Liene Photo Printer** (WLAN) – ohne Liene-App, ohne Konto, ohne Werbung, komplett auf Deutsch.
 
+- Zwei Drucker: Liene Photo Printer (WLAN) und Liene Pearl N200 Pro (Bluetooth, seriell, unverschlüsselt)
 - Verbindung per WLAN-Direkt (10.192.168.1:5556) oder im Heim-WLAN (mDNS `_hniot._tcp`)
 - Foto wählen oder aus der Galerie teilen, zuschneiden, Hoch/Quer, randlos oder mit Rand
 - Formate 4×6" und 4×7", Kopien, Druckfortschritt (Gelb, Magenta, Cyan, Schutzschicht)
