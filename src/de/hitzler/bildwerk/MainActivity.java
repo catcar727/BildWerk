@@ -76,6 +76,7 @@ import java.util.concurrent.Executors;
 public class MainActivity extends Activity {
     static final String HOST = "bw.local", ORIGIN = "https://" + HOST + "/";
     static final String LATEST = "https://raw.githubusercontent.com/catcar727/BildWerk/main/latest.json";
+    static final int REQ_PICK_CELL = 22;
     static final int REQ_PICK = 21, REQ_PERMS = 26, REQ_LOC = 25;
     static final java.util.UUID SPP = java.util.UUID.fromString("00001101-0000-1000-8000-00805f9b34fb");
 
@@ -87,7 +88,7 @@ public class MainActivity extends Activity {
     final ExecutorService poll = Executors.newSingleThreadExecutor();
     final Object drawLock = new Object();
     SharedPreferences prefs;
-    String version = "1.14";
+    String version = "1.15";
     long versionCode = 10;
 
     // Foto
@@ -96,6 +97,9 @@ public class MainActivity extends Activity {
     Uri photoUri;
     int photoV;
     Uri pendingShare;
+    // Collage: Fotos der Felder
+    final Map<Integer, byte[]> picJpg = new java.util.concurrent.ConcurrentHashMap<>();
+    int picId, pendingSlot = -1;
 
     // Wetter
     volatile boolean wetterLaedt;
@@ -245,6 +249,10 @@ public class MainActivity extends Activity {
                     return j == null ? resp("text/plain", new byte[0]) : resp("image/jpeg", j);
                 }
                 case "/layer": return resp("image/png", layer(u));
+                case "/pic": {
+                    byte[] j = picJpg.get(qi(u, "id", -1));
+                    return j == null ? resp("text/plain", new byte[0]) : resp("image/jpeg", j);
+                }
                 case "/thumb": return resp("image/jpeg", thumbImg(u));
             }
             String name = p.startsWith("/") ? p.substring(1) : p;
@@ -356,6 +364,42 @@ public class MainActivity extends Activity {
         });
     }
 
+    void pickCellPhoto(int slot) {
+        pendingSlot = slot;
+        Intent i = new Intent(Intent.ACTION_PICK).setDataAndType(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image/*");
+        if (i.resolveActivity(getPackageManager()) == null) {
+            if (Build.VERSION.SDK_INT >= 33) i = new Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*");
+            else i = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
+        }
+        try { startActivityForResult(i, REQ_PICK_CELL); } catch (Exception e) { toast("Keine Galerie gefunden"); }
+    }
+
+    /** Foto für ein Collage-Feld: kleiner als das Hauptfoto, reicht für ein Feld aber in Druckqualität. */
+    void loadCellPhoto(Uri u, int slot) {
+        call("onPhotoLoading", null);
+        bg.execute(() -> {
+            try {
+                Bitmap b = ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(), u), (dec, info, s) -> {
+                    int w = info.getSize().getWidth(), hh = info.getSize().getHeight(), m = Math.max(w, hh);
+                    if (m > 1600) { float f = 1600f / m; dec.setTargetSize(Math.round(w * f), Math.round(hh * f)); }
+                    dec.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                });
+                Bitmap pv = scaled(b, 900);
+                ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                pv.compress(Bitmap.CompressFormat.JPEG, 86, bo);
+                if (pv != b) pv.recycle();
+                float[] ac = Bild.autoCrop(b);
+                int id = ++picId;
+                Bild.PICS.put(id, b);
+                picJpg.put(id, bo.toByteArray());
+                JSONObject o = new JSONObject();
+                o.put("slot", slot); o.put("id", id); o.put("w", b.getWidth()); o.put("h", b.getHeight());
+                o.put("cx", ac[1]); o.put("cy", ac[2]); o.put("faces", (int) ac[0]);
+                call("onCellPhoto", o);
+            } catch (Exception e) { toast("Bild konnte nicht geladen werden: " + e.getMessage()); call("onPhotoFailed", null); }
+        });
+    }
+
     static Bitmap scaled(Bitmap b, int max) {
         float f = max / (float) Math.max(b.getWidth(), b.getHeight());
         if (f >= 1) return b;
@@ -365,6 +409,7 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int rc, int res, Intent data) {
         super.onActivityResult(rc, res, data);
         if (rc == REQ_PICK && res == RESULT_OK && data != null && data.getData() != null) loadPhoto(data.getData());
+        if (rc == REQ_PICK_CELL && res == RESULT_OK && data != null && data.getData() != null) loadCellPhoto(data.getData(), pendingSlot);
     }
 
     int[] format(int idx) {
@@ -373,7 +418,7 @@ public class MainActivity extends Activity {
     }
 
     void exportImage(String state, int fmt, boolean share) {
-        if (photo == null) { toast("Bitte zuerst ein Foto wählen"); return; }
+        if (photo == null && Bild.PICS.isEmpty()) { toast("Bitte zuerst ein Foto wählen"); return; }
         bg.execute(() -> {
             String err = null; Uri uri = null;
             final String name = "BildWerk_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.GERMANY).format(new Date()) + ".jpg";
@@ -904,7 +949,7 @@ public class MainActivity extends Activity {
     }
 
     void startPrint(String state, int fmt, int copies) {
-        if (photo == null) { toast("Bitte zuerst ein Foto wählen"); return; }
+        if (photo == null && Bild.PICS.isEmpty()) { toast("Bitte zuerst ein Foto wählen"); return; }
         if (busy) return;
         busy = true;
         final int[] f = format(fmt);
@@ -1128,6 +1173,9 @@ public class MainActivity extends Activity {
 
         // Foto & Export
         @JavascriptInterface public void pickPhoto() { h.post(MainActivity.this::pickPhoto); }
+        @JavascriptInterface public void pickCellPhoto(int slot) { h.post(() -> MainActivity.this.pickCellPhoto(slot)); }
+        @JavascriptInterface public void dropPic(int id) { Bild.PICS.remove(id); picJpg.remove(id); }
+        @JavascriptInterface public void clearPhoto() { photo = null; photoJpg = null; thumb = null; photoUri = null; }
         @JavascriptInterface public String autoCrop() {
             float[] a = Bild.autoCrop(photo);
             return "{\"faces\":" + (int) a[0] + ",\"cx\":" + a[1] + ",\"cy\":" + a[2] + "}";

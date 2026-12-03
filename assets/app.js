@@ -3,7 +3,7 @@
 const N = window.N || null;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const VER = N ? N.version() : '1.14';
+const VER = N ? N.version() : '1.15';
 const VCODE = N ? +N.versionCode() : 10;
 const UPD_REPO = 'catcar727/BildWerk';
 const LS = {
@@ -41,6 +41,31 @@ if (!FRAMES.some(f => f.k === S.kind)) S.kind = FRAMES[0].k;
 S.text = LS.get('capText', frameBy(S.kind).d);
 S.capScale = LS.get('capScale', 1);
 let photo = null;           // {w,h,v}
+/* Collage: Aufteilung, Fuge, Fotos je Feld (Hauptfoto = Hintergrund) */
+const LAYOUTS = [
+  {id: '1', n: 'Einzelbild', c: [[0, 0, 1, 1]]},
+  {id: '2h', n: 'Halb · oben/unten', c: [[0, 0, 1, .5], [0, .5, 1, .5]]},
+  {id: '2v', n: 'Halb · links/rechts', c: [[0, 0, .5, 1], [.5, 0, .5, 1]]},
+  {id: '4', n: '4 Felder', g: [2, 2]},
+  {id: '6', n: '6 Felder', g: [2, 3]},
+  {id: '8', n: '8 Felder', g: [2, 4]},
+  {id: '9', n: '9 Felder', g: [3, 3]},
+  {id: '2r', n: '2 Kästchen + Rechteck', c: [[0, 0, .5, .5], [.5, 0, .5, .5], [0, .5, 1, .5]]},
+  {id: 'r2', n: 'Rechteck + 2 Kästchen', c: [[0, 0, 1, .5], [0, .5, .5, .5], [.5, .5, .5, .5]]},
+  {id: '3t', n: '1 groß + 2 klein', c: [[0, 0, 1, .62], [0, .62, .5, .38], [.5, .62, .5, .38]]},
+  {id: '3l', n: '1 groß links + 2', c: [[0, 0, .6, 1], [.6, 0, .4, .5], [.6, .5, .4, .5]]},
+  {id: '4b', n: '1 groß + 3 klein', c: [[0, 0, 1, .62], [0, .62, 1 / 3, .38], [1 / 3, .62, 1 / 3, .38], [2 / 3, .62, 1 / 3, .38]]},
+  {id: '5', n: '2 + 3', c: [[0, 0, .5, .5], [.5, 0, .5, .5], [0, .5, 1 / 3, .5], [1 / 3, .5, 1 / 3, .5], [2 / 3, .5, 1 / 3, .5]]},
+  {id: '3s', n: '3 Streifen', c: [[0, 0, 1, 1 / 3], [0, 1 / 3, 1, 1 / 3], [0, 2 / 3, 1, 1 / 3]]}
+];
+LAYOUTS.forEach(l => { if (l.g) { l.c = []; for (let r = 0; r < l.g[1]; r++) for (let k = 0; k < l.g[0]; k++) l.c.push([k / l.g[0], r / l.g[1], 1 / l.g[0], 1 / l.g[1]]); } });
+const GAPS = [['Ohne', 0], ['Schmal', .012], ['Mittel', .025], ['Breit', .045]];
+const GAP_COLORS = [0xFFFFFFFF, 0xFFF4EADB, 0xFF111111, 0xFF9E1B22, 0xFF143D2B, 0xFFC9A24A, 0];
+const COL = Object.assign({id: '1', gap: .012, gapColor: 0xFFFFFFFF}, LS.get('col', {}));
+COL.cells = [];
+let selCell = -1;
+const colOn = () => COL.id !== '1';
+const hasContent = () => !!photo || COL.cells.some(c => c && c.id >= 0);
 let weather = {v: 0};
 let conn = {open: false, type: ptype, busy: false};
 let printing = false;
@@ -48,7 +73,9 @@ const PREVIEW_LONG = 1100;   // Pixel der Rahmen-Ebenen (lange Seite)
 
 function stateJson() {
   return JSON.stringify({kind: S.kind, text: S.text, capFont: S.capFont, capColor: S.capColor, capScale: S.capScale, zoom: S.zoom, cx: S.cx, cy: S.cy,
-    fit: S.fit, landscape: S.landscape, layers: S.layers.map(l => ({text: l.text, font: l.font, color: l.color, effect: l.effect, size: l.size, x: l.x, y: l.y, rot: l.rot}))});
+    fit: S.fit, landscape: S.landscape, gap: COL.gap, gapColor: (+COL.gapColor) >>> 0,
+    cells: colOn() ? colRects().map((r, i) => { const c = COL.cells[i]; return {x: r[0], y: r[1], w: r[2], h: r[3], id: c ? c.id : -1, zoom: c ? c.zoom : 1, cx: c ? c.cx : .5, cy: c ? c.cy : .5}; }) : [],
+    layers: S.layers.map(l => ({text: l.text, font: l.font, color: l.color, effect: l.effect, size: l.size, x: l.x, y: l.y, rot: l.rot}))});
 }
 
 /* ---------- Polli ---------- */
@@ -60,7 +87,8 @@ const TIPS = [
   'Teilen schickt das fertige Bild mit Rahmen, ganz ohne Drucker.',
   'Schließ die Liene-App, sonst blockiert sie den Drucker.',
   'Eigene Texte kannst du direkt im Bild verschieben.',
-  'Unter „Drucker“ siehst du Papier, Akku und Meldungen.'
+  'Unter „Drucker“ siehst du Papier, Akku und Meldungen.',
+  'Unter „Aufteilung“ machst du aus mehreren Fotos eine Collage.'
 ];
 function renderHero(msg) {
   const f = $('#polli');
@@ -68,7 +96,7 @@ function renderHero(msg) {
   const pn = ptype === 1 ? 'Pearl' : 'Photo Printer';
   let t, s, mouth = 'M52 63q8 6 16 0';
   if (printing) { f.classList.add('busy'); t = 'Druckt …'; s = 'Gleich hältst du dein Foto in der Hand.'; mouth = 'M53 63q7 4 14 0'; }
-  else if (!photo) { f.classList.add(conn.open ? 'happy' : 'sleepy'); t = 'Foto wählen'; s = conn.open ? pn + ' ist bereit.' : 'Tipp auf das Bild unten, um loszulegen.'; mouth = conn.open ? 'M50 62q10 9 20 0' : 'M55 64h10'; }
+  else if (!hasContent()) { f.classList.add(conn.open ? 'happy' : 'sleepy'); t = 'Foto wählen'; s = conn.open ? pn + ' ist bereit.' : 'Tipp auf das Bild unten, um loszulegen.'; mouth = conn.open ? 'M50 62q10 9 20 0' : 'M55 64h10'; }
   else if (conn.open) { f.classList.add('happy'); t = 'Bereit'; s = pn + ' verbunden · ' + (formats[S.fmt] || {}).n; mouth = 'M50 62q10 9 20 0'; }
   else { t = 'Fast fertig'; s = 'Kein Drucker verbunden. Teilen geht trotzdem.'; }
   $('#sayT').textContent = t; $('#sayS').textContent = s;
@@ -102,8 +130,8 @@ function layout() {
   W.style.left = geo.win[0] * dw + 'px'; W.style.top = geo.win[1] * dh + 'px';
   W.style.width = (geo.win[2] - geo.win[0]) * dw + 'px'; W.style.height = (geo.win[3] - geo.win[1]) * dh + 'px';
   W.style.borderRadius = geo.win[4] * dw + 'px';
-  W.style.background = S.fit ? '#fff' : 'transparent';
-  clamp(); placePhoto(); renderLayers();
+  W.style.background = S.fit || (colOn() && !photo) ? '#fff' : 'transparent';
+  clamp(); placePhoto(); renderCells(); renderLayers();
 }
 const winW = () => (geo.win[2] - geo.win[0]) * geo.dw, winH = () => (geo.win[3] - geo.win[1]) * geo.dh;
 function scale(fit, zoom) {
@@ -126,7 +154,7 @@ function placeImg(img, fit, zoom, cx, cy) {
 }
 function placePhoto() {
   const ph = $('#photo'), sf = $('#soft');
-  $('#empty').hidden = !!photo;
+  $('#empty').hidden = !!photo || colOn();
   if (!photo) { ph.style.display = 'none'; sf.style.display = 'none'; return; }
   ph.style.display = 'block';
   placeImg(ph, S.fit, S.zoom, S.cx, S.cy);
@@ -199,11 +227,12 @@ $('#paper').addEventListener('pointerdown', e => {
   ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
   if (ptrs.size === 1) {
     const t = e.target.closest('.tl');
-    gest = {layer: t ? S.layers[+t.dataset.i] : null, moved: false, sx: e.clientX, sy: e.clientY};
+    const ci = t ? -1 : cellAt(e.clientX, e.clientY);
+    gest = {layer: t ? S.layers[+t.dataset.i] : null, cell: ci, moved: false, sx: e.clientX, sy: e.clientY};
     if (gest.layer) { selLayer = gest.layer; renderLayers(); }
   } else if (ptrs.size === 2 && gest) {
     const [a, b] = [...ptrs.values()];
-    gest.d0 = Math.hypot(a.x - b.x, a.y - b.y); gest.z0 = S.zoom; gest.s0 = gest.layer ? gest.layer.size : 0; gest.moved = true;
+    gest.d0 = Math.hypot(a.x - b.x, a.y - b.y); gest.z0 = S.zoom; gest.cz0 = gest.cell >= 0 && COL.cells[gest.cell] ? COL.cells[gest.cell].zoom : 1; gest.s0 = gest.layer ? gest.layer.size : 0; gest.moved = true;
   }
 });
 $('#paper').addEventListener('pointermove', e => {
@@ -216,6 +245,7 @@ $('#paper').addEventListener('pointermove', e => {
     const [a, b] = [...ptrs.values()];
     const f = Math.hypot(a.x - b.x, a.y - b.y) / gest.d0;
     if (gest.layer) { gest.layer.size = Math.max(3, Math.min(45, gest.s0 * f)); updateLayer(gest.layer); }
+    else if (cellPhoto(gest.cell)) { const c = COL.cells[gest.cell]; c.zoom = gest.cz0 * f; clampCell(gest.cell); renderCells(); }
     else if (photo) { S.zoom = gest.z0 * f; clamp(); placePhoto(); }
     return;
   }
@@ -223,6 +253,10 @@ $('#paper').addEventListener('pointermove', e => {
     gest.layer.x = Math.max(0, Math.min(1, gest.layer.x + dx / geo.dw));
     gest.layer.y = Math.max(0, Math.min(1, gest.layer.y + dy / geo.dh));
     updateLayer(gest.layer);
+  } else if (cellPhoto(gest.cell)) {
+    const c = COL.cells[gest.cell], r = cellPx(gest.cell), s = cellScale(c, r);
+    c.cx -= dx / (c.w * s); c.cy -= dy / (c.h * s);
+    clampCell(gest.cell); renderCells();
   } else if (photo) {
     const s = scale(S.fit, S.zoom);
     S.cx -= dx / (photo.w * s); S.cy -= dy / (photo.h * s);
@@ -236,7 +270,8 @@ function endPtr(e) {
     const g = gest; gest = null;
     if (!g.moved) {
       if (g.layer) openEditor(g.layer, false);
-      else if (!photo) pickPhoto();
+      else if (g.cell >= 0) { if (cellPhoto(g.cell)) { selCell = selCell === g.cell ? -1 : g.cell; renderCells(); renderColOpts(); } else pickCell(g.cell); }
+      else if (!photo && !colOn()) pickPhoto();
       else if (selLayer) { selLayer = null; renderLayers(); }
     } else if (g.layer) renderLayerList();
   }
@@ -263,10 +298,113 @@ let compact = false, editing = false;
   }, {passive: true});
 })();
 
+/* ---------- Collage ---------- */
+function colRects() {
+  const L = LAYOUTS.find(l => l.id === COL.id) || LAYOUTS[0];
+  // Querformat-Fenster: Aufteilung drehen (Spalten ↔ Zeilen)
+  return winW() > winH() * 1.02 ? L.c.map(r => [r[1], r[0], r[3], r[2]]) : L.c;
+}
+function cellPxOf(r) {
+  const W = winW(), H = winH(), gp = COL.gap * Math.min(W, H);
+  let l = r[0] * W, t = r[1] * H, rr = (r[0] + r[2]) * W, b = (r[1] + r[3]) * H;
+  l += r[0] <= .001 ? gp : gp / 2; t += r[1] <= .001 ? gp : gp / 2;
+  rr -= r[0] + r[2] >= .999 ? gp : gp / 2; b -= r[1] + r[3] >= .999 ? gp : gp / 2;
+  return {l, t, w: rr - l, h: b - t};
+}
+const cellPx = i => cellPxOf(colRects()[i]);
+const cellPhoto = i => i >= 0 && COL.cells[i] && COL.cells[i].id >= 0;
+const cellScale = (c, r) => Math.max(r.w / c.w, r.h / c.h) * c.zoom;
+function clampCell(i) {
+  const c = COL.cells[i], rs = colRects(); if (!c || !rs[i]) return;
+  const r = cellPxOf(rs[i]);
+  c.zoom = Math.max(1, Math.min(6, c.zoom));
+  const s = cellScale(c, r), hw = r.w / 2 / s / c.w, hh = r.h / 2 / s / c.h;
+  c.cx = hw >= .5 ? .5 : Math.max(hw, Math.min(1 - hw, c.cx));
+  c.cy = hh >= .5 ? .5 : Math.max(hh, Math.min(1 - hh, c.cy));
+}
+function cellAt(x, y) {
+  if (!colOn()) return -1;
+  const wr = $('#win').getBoundingClientRect(), px = x - wr.left, py = y - wr.top;
+  const rs = colRects();
+  for (let i = 0; i < rs.length; i++) { const r = cellPxOf(rs[i]); if (px >= r.l && px <= r.l + r.w && py >= r.t && py <= r.t + r.h) return i; }
+  return -1;
+}
+function renderCells() {
+  const box = $('#cells'), gv = $('#gapv');
+  if (!colOn()) { box.innerHTML = ''; gv.hidden = true; return; }
+  const rs = colRects(), W = winW(), H = winH();
+  if (selCell >= rs.length) selCell = -1;
+  let html = '', path = `M0 0H${W}V${H}H0Z`;
+  rs.forEach((r, i) => {
+    const p = cellPxOf(r), c = COL.cells[i];
+    path += `M${p.l} ${p.t}H${p.l + p.w}V${p.t + p.h}H${p.l}Z`;
+    const st = `left:${p.l}px;top:${p.t}px;width:${p.w}px;height:${p.h}px`;
+    if (c && c.id >= 0) {
+      const s = cellScale(c, p), iw = c.w * s, ih = c.h * s;
+      html += `<div class="cell ${i === selCell ? 'sel' : ''}" style="${st}"><img src="pic?id=${c.id}" style="width:${iw}px;height:${ih}px;left:${p.w / 2 - c.cx * iw}px;top:${p.h / 2 - c.cy * ih}px" alt=""></div>`;
+    } else html += `<div class="cell empty" style="${st}"><i>+</i></div>`;
+  });
+  box.innerHTML = html;
+  gv.hidden = !COL.gapColor || !COL.gap;
+  gv.style.background = css(COL.gapColor);
+  gv.style.clipPath = `path(evenodd, "${path}")`;
+}
+function pickCell(i) { if (N) N.pickCellPhoto(i); else toast('Fotoauswahl geht nur auf dem Handy'); }
+window.onCellPhoto = o => {
+  $('#loadingPh').hidden = true;
+  const old = COL.cells[o.slot];
+  if (old && old.id >= 0 && N) N.dropPic(old.id);
+  COL.cells[o.slot] = {id: o.id, w: o.w, h: o.h, zoom: 1, cx: o.cx, cy: o.cy};
+  clampCell(o.slot); renderCells(); renderHero(); renderColOpts();
+  const next = colRects().findIndex((r, i) => !cellPhoto(i));
+  $('#bubble').textContent = next >= 0 ? 'Feld ' + (o.slot + 1) + ' belegt. Tipp auf das nächste freie Feld.' : 'Alle Felder belegt. Ziehen verschiebt, zwei Finger zoomen.';
+};
+const layIcon = l => `<svg viewBox="0 0 16 22">${l.c.map(r => `<rect x="${1 + r[0] * 14}" y="${1 + r[1] * 20}" width="${r[2] * 14}" height="${r[3] * 20}"/>`).join('')}</svg>`;
+function renderColOpts() {
+  $('#layouts').innerHTML = LAYOUTS.map(l => `<button class="chip ${l.id === COL.id ? 'on' : ''}" data-lay="${l.id}"><span class="lay">${layIcon(l)}${esc(l.n)}</span></button>`).join('');
+  $('#colName').textContent = colOn() ? (LAYOUTS.find(l => l.id === COL.id) || {}).n : '';
+  $('#colOpts').hidden = !colOn();
+  if (!colOn()) return;
+  $('#gaps').innerHTML = GAPS.map(g => `<button class="chip ${g[1] === COL.gap ? 'on' : ''}" data-gap="${g[1]}">${g[0]}</button>`).join('');
+  $('#gapCols').innerHTML = GAP_COLORS.map(c => c ? `<button class="${(+c >>> 0) === (+COL.gapColor >>> 0) ? 'on' : ''}" data-gc="${c}" style="background:${css(c)}" aria-label="Farbe"></button>`
+    : `<button class="std ${!COL.gapColor ? 'on' : ''}" data-gc="0">Durchsichtig</button>`).join('');
+  $('#cellTools').hidden = !cellPhoto(selCell);
+  const free = colRects().filter((r, i) => !cellPhoto(i)).length;
+  $('#colHint').textContent = (free ? 'Tippe auf ein Feld mit +, um ein Foto einzusetzen. ' : '') + 'Dein Hauptfoto ist das Hintergrundbild – es scheint in leeren Feldern durch, mit „Durchsichtig“ auch in den Fugen. Feld antippen zum Auswählen.';
+}
+$('#layouts').addEventListener('click', e => {
+  const b = e.target.closest('[data-lay]'); if (!b) return;
+  COL.id = b.dataset.lay; selCell = -1; LS.set('col', {id: COL.id, gap: COL.gap, gapColor: COL.gapColor});
+  COL.cells.forEach((c, i) => c && clampCell(i));
+  renderColOpts(); renderTools(); layout(); renderHero();
+  if (colOn() && !COL.cells.some(c => c && c.id >= 0)) $('#bubble').textContent = 'Tipp auf ein Feld, um ein Foto einzusetzen.';
+});
+$('#colOpts').addEventListener('click', e => {
+  const g = e.target.closest('[data-gap]'), gc = e.target.closest('[data-gc]'), ct = e.target.closest('[data-c]');
+  if (g) COL.gap = +g.dataset.gap;
+  else if (gc) COL.gapColor = +gc.dataset.gc;
+  else if (ct && selCell >= 0) {
+    const i = selCell;
+    if (ct.dataset.c === 'swap') return pickCell(i);
+    if (ct.dataset.c === 'clear') { const c = COL.cells[i]; if (c && N) N.dropPic(c.id); COL.cells[i] = null; selCell = -1; }
+    if (ct.dataset.c === 'text') {
+      const r = colRects()[i], wx = geo.win[0] + (r[0] + r[2] / 2) * (geo.win[2] - geo.win[0]), wy = geo.win[1] + (r[1] + r[3] / 2) * (geo.win[3] - geo.win[1]);
+      const l = {text: 'Text', font: 1, color: 0xFFFFFFFF, effect: 1, size: Math.max(5, 11 * Math.sqrt(r[2] * r[3])), x: wx, y: wy, rot: 0};
+      S.layers.push(l); renderLayers(); openEditor(l, true); return;
+    }
+  } else return;
+  LS.set('col', {id: COL.id, gap: COL.gap, gapColor: COL.gapColor});
+  COL.cells.forEach((c, i) => c && clampCell(i));
+  renderColOpts(); renderCells();
+});
+
 /* ---------- Werkzeuge ---------- */
 function pickPhoto() { if (N) N.pickPhoto(); else toast('Fotoauswahl geht nur auf dem Handy'); }
 function renderTools() {
-  $('#tools [data-t=pick]').textContent = photo ? 'Anderes Foto' : 'Foto wählen';
+  $('#tools [data-t=pick]').textContent = colOn() ? (photo ? 'Hintergrund ändern' : 'Hintergrundbild') : (photo ? 'Anderes Foto' : 'Foto wählen');
+  let cb = $('#tools [data-t=clearbg]');
+  if (colOn() && photo) { if (!cb) { cb = document.createElement('button'); cb.className = 'chip'; cb.dataset.t = 'clearbg'; cb.textContent = 'Hintergrund entfernen'; $('#tools').appendChild(cb); } }
+  else if (cb) cb.remove();
   $('#tools [data-t=orient]').textContent = S.landscape ? 'Querformat' : 'Hochformat';
   $('#tools [data-t=fit]').textContent = S.fit ? 'Ganzes Bild' : 'Füllen';
   $('#hint').hidden = !photo;
@@ -275,6 +413,7 @@ $('#tools').addEventListener('click', e => {
   const b = e.target.closest('[data-t]'); if (!b) return;
   switch (b.dataset.t) {
     case 'pick': return pickPhoto();
+    case 'clearbg': photo = null; N && N.clearPhoto(); $('#photo').removeAttribute('src'); $('#soft').removeAttribute('src'); toast('Hintergrundbild entfernt'); break;
     case 'orient': S.landscape = !S.landscape; break;
     case 'fit': S.fit = !S.fit; S.zoom = 1; break;
     case 'auto': {
@@ -516,14 +655,14 @@ function renderPrint() {
 $('#cMinus').addEventListener('click', () => { S.copies = Math.max(1, S.copies - 1); renderPrint(); });
 $('#cPlus').addEventListener('click', () => { S.copies = Math.min(ptype === 1 ? 9 : 20, S.copies + 1); renderPrint(); });
 $('#printBtn').addEventListener('click', () => {
-  if (!photo) return pickPhoto();
+  if (!hasContent()) return colOn() ? toast('Tippe auf ein Feld, um ein Foto einzusetzen') : pickPhoto();
   if (!N) return toast('Drucken geht nur auf dem Handy');
   printing = true; renderPrint(); renderHero('Ich schicke das Bild an den Drucker.');
   $('#prState').className = 'prstate';
   N.print(stateJson(), S.fmt, S.copies);
 });
-$('#shareBtn').addEventListener('click', () => { if (!photo) return pickPhoto(); toast('Bild wird vorbereitet …'); N && N.share(stateJson(), S.fmt); });
-$('#saveBtn').addEventListener('click', () => { if (!photo) return pickPhoto(); toast('Wird gespeichert …'); N && N.save(stateJson(), S.fmt); });
+$('#shareBtn').addEventListener('click', () => { if (!hasContent()) return pickPhoto(); toast('Bild wird vorbereitet …'); N && N.share(stateJson(), S.fmt); });
+$('#saveBtn').addEventListener('click', () => { if (!hasContent()) return pickPhoto(); toast('Wird gespeichert …'); N && N.save(stateJson(), S.fmt); });
 window.onPrint = o => {
   printing = !!o.busy && !o.done;
   $('#prState').textContent = o.t;
@@ -729,6 +868,8 @@ const INTRO = [
   {art: 'feedback', t: 'Feedback & Updates', p: 'Unten in der Leiste: Bild, Drucker, Feedback und Einstellungen. Neue Versionen findet BildWerk bei jedem Öffnen selbst.'}
 ];
 const NEWS = [
+  {v: '1.15', art: 'frames', t: 'Collagen', p: 'Unter „Aufteilung“: Hälften, 4, 6, 8 oder 9 Felder, Kästchen mit Rechteck und mehr. Jedes Feld bekommt sein eigenes Foto und lässt sich verschieben, zoomen und beschriften.'},
+  {v: '1.15', art: 'crop', t: 'Hintergrundbild', p: 'Dein Hauptfoto wird bei Collagen zum Hintergrund – es scheint in leeren Feldern durch. Mit Fuge „Durchsichtig“ liegt die Aufteilung als Gitter über einem einzigen Bild.'},
   {v: '1.14', art: 'text', t: 'Schriftgröße', p: 'Direkt unter dem Textfeld: A− und A+ oder den Regler ziehen – für eigene Texte und jetzt auch für den Rahmentext (50 bis 250 %).'},
   {v: '1.13', art: 'text', t: 'Live-Vorschau beim Text', p: 'Beim Bearbeiten von Texten bleibt das Bild oben stehen. Schrift, Farbe, Effekt und Größe siehst du sofort – und den Text kannst du dabei direkt im Bild verschieben.'},
   {v: '1.12', art: 'text', t: '36 neue Schriften', p: 'Jetzt 49 Schriften, sortiert nach Weihnachtlich, Schreibschrift, Handschrift, Auffällig und Klassisch – darunter Weihnachtsberg, Zuckerstange, Schneegestöber und Fraktur.'},
@@ -915,7 +1056,7 @@ window.onResume = () => {
 window.addEventListener('resize', () => { if (view === 'bild') layout(); requestAnimationFrame(fitEditor); });
 
 /* ---------- Start ---------- */
-renderTools(); renderFormats(); renderCats(); renderCap(); renderLayers(); renderPrint(); renderHero('');
+renderColOpts(); renderTools(); renderFormats(); renderCats(); renderCap(); renderLayers(); renderPrint(); renderHero('');
 requestAnimationFrame(() => { layout(); refreshFrame(true); renderThumbs(); });
 document.fonts && document.fonts.ready.then(() => renderLayers());
 (() => {

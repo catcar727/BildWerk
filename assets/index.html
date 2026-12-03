@@ -47,7 +47,7 @@
     <div id="stage">
       <div id="paper">
         <img id="lBack" alt="">
-        <div id="win"><img id="soft" alt=""><img id="photo" alt=""></div>
+        <div id="win"><img id="soft" alt=""><img id="photo" alt=""><div id="gapv"></div><div id="cells"></div></div>
         <img id="lFront" alt="">
         <div id="layers"></div>
         <div id="empty"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.6"/></svg><span>Foto wählen</span></div>
@@ -63,6 +63,18 @@
     <div class="hint" id="hint">Ziehen verschiebt das Foto, zwei Finger zoomen. Texte direkt antippen oder verschieben.</div>
 
     <div class="sec"><h2>Papier <span class="muted" id="paperNote"></span></h2><div class="chips" id="formats"></div></div>
+
+    <div class="sec"><h2>Aufteilung <span class="muted" id="colName"></span></h2>
+      <div class="chips row" id="layouts"></div>
+      <div id="colOpts" hidden>
+        <div class="fb-l">Fuge</div><div class="chips" id="gaps"></div>
+        <div class="fb-l">Fugenfarbe</div><div class="dots" id="gapCols"></div>
+        <div class="btns" id="cellTools" hidden style="margin-top:14px">
+          <button class="btn" data-c="swap">Foto tauschen</button><button class="btn" data-c="text">Text ins Feld</button><button class="btn" data-c="clear">Feld leeren</button>
+        </div>
+        <div class="note" id="colHint"></div>
+      </div>
+    </div>
 
     <div class="sec"><h2>Rahmen <span class="muted" id="frameName"></span></h2>
       <div class="chips row" id="cats"></div>

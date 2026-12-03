@@ -26,6 +26,15 @@ final class Bild {
     boolean fit, landscape;
     final List<TextEbene> layers = new ArrayList<>();
 
+    /** Collage: Fotos der Felder (id → Bild), von MainActivity befüllt. */
+    static final java.util.Map<Integer, Bitmap> PICS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Ein Feld der Collage: Lage als Anteil des Fotofensters, eigenes Foto mit Ausschnitt. */
+    static final class Zelle { float x, y, w, h, zoom = 1, cx = .5f, cy = .5f; int id = -1; }
+    final List<Zelle> cells = new ArrayList<>();
+    float gap;      // Fugenbreite als Anteil der kürzeren Fensterseite
+    int gapColor;   // 0 = durchsichtig (Hintergrundbild scheint durch)
+
     static Bild from(JSONObject o) {
         Bild b = new Bild();
         b.rahmen = Rahmen.byKind(o.optInt("kind", 0));
@@ -38,6 +47,19 @@ final class Bild {
         b.cy = (float) o.optDouble("cy", .5);
         b.fit = o.optBoolean("fit", false);
         b.landscape = o.optBoolean("landscape", false);
+        JSONArray cs = o.optJSONArray("cells");
+        if (cs != null) for (int i = 0; i < cs.length(); i++) {
+            JSONObject z = cs.optJSONObject(i);
+            if (z == null) continue;
+            Zelle c = new Zelle();
+            c.x = (float) z.optDouble("x", 0); c.y = (float) z.optDouble("y", 0);
+            c.w = (float) z.optDouble("w", 1); c.h = (float) z.optDouble("h", 1);
+            c.id = z.optInt("id", -1);
+            c.zoom = (float) z.optDouble("zoom", 1); c.cx = (float) z.optDouble("cx", .5); c.cy = (float) z.optDouble("cy", .5);
+            b.cells.add(c);
+        }
+        b.gap = (float) o.optDouble("gap", 0);
+        b.gapColor = (int) o.optLong("gapColor", 0);
         JSONArray a = o.optJSONArray("layers");
         if (a != null) for (int i = 0; i < a.length(); i++) {
             JSONObject l = a.optJSONObject(i);
@@ -81,7 +103,7 @@ final class Bild {
         c.save();
         if (rad > 0) { Path cp = new Path(); cp.addRoundRect(win, rad, rad, Path.Direction.CW); c.clipPath(cp); }
         else c.clipRect(win);
-        if (b == null) placeholder(c, win);
+        if (b == null) { if (cells.isEmpty()) placeholder(c, win); else c.drawColor(Color.WHITE); }
         else {
             if (fit) {
                 Paint soft = new Paint(paint);
@@ -91,10 +113,37 @@ final class Bild {
             }
             c.drawBitmap(b, matrix(b, win, cx, cy, zoom, fit), paint);
         }
+        if (!cells.isEmpty()) collage(c, win, b, paint);
         c.restore();
         rahmen.front(c, w, h, text, capFont, capColor, capScale);
         if (withLayers) for (TextEbene t : layers) t.draw(c, w, h);
         c.restore();
+    }
+
+    /** Feld-Rechteck mit Fuge: außen volle, innen halbe Fugenbreite. */
+    static RectF cellRect(RectF win, Zelle z, float gp) {
+        float l = win.left + z.x * win.width(), t = win.top + z.y * win.height();
+        float r = win.left + (z.x + z.w) * win.width(), bt = win.top + (z.y + z.h) * win.height();
+        l += z.x <= 0.001f ? gp : gp / 2; t += z.y <= 0.001f ? gp : gp / 2;
+        r -= z.x + z.w >= 0.999f ? gp : gp / 2; bt -= z.y + z.h >= 0.999f ? gp : gp / 2;
+        return new RectF(l, t, r, bt);
+    }
+
+    void collage(Canvas c, RectF win, Bitmap bg, Paint paint) {
+        float gp = gap * Math.min(win.width(), win.height());
+        if (gapColor != 0) { Paint g = new Paint(); g.setColor(gapColor); c.drawRect(win, g); }
+        for (Zelle z : cells) {
+            RectF r = cellRect(win, z, gp);
+            Bitmap cb = z.id >= 0 ? PICS.get(z.id) : null;
+            c.save();
+            c.clipRect(r);
+            if (cb != null) c.drawBitmap(cb, matrix(cb, r, z.cx, z.cy, z.zoom, false), paint);
+            else if (gapColor != 0) {
+                if (bg != null) c.drawBitmap(bg, matrix(bg, win, cx, cy, zoom, fit), paint);
+                else c.drawColor(Color.WHITE);
+            }
+            c.restore();
+        }
     }
 
     static void placeholder(Canvas c, RectF win) {
