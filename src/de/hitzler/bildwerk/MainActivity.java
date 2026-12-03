@@ -74,7 +74,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
-    static final int REQ_PICK = 21, REQ_NOTIF = 22, REQ_BT = 23, REQ_MEDIA_LOC = 24, REQ_LOC = 25;
+    static final int REQ_PICK = 21, REQ_NOTIF = 22, REQ_BT = 23, REQ_MEDIA_LOC = 24, REQ_LOC = 25, REQ_ALL = 26;
     Uri photoUri;
     TextView wetterLine;
     volatile boolean wetterLaedt;
@@ -1844,9 +1844,10 @@ public class MainActivity extends Activity {
         c3.addView(chk, Ui.lpm(this, -1, -2, 0, 12, 0, 0));
 
         LinearLayout c4 = section(p, "Berechtigungen");
-        permStatus = new TextView[2];
-        permStatus[0] = permRow(c4, "Benachrichtigungen", "Für „Nach dem Update öffnen“", v -> askNotif());
-        permStatus[1] = permRow(c4, "Apps installieren", "Für Updates aus BildWerk", v -> askInstallPermission());
+        permStatus = permRows(c4);
+        TextView allP = Ui.button(this, "Alle erlauben", false);
+        allP.setOnClickListener(v -> askAll());
+        c4.addView(allP, Ui.lpm(this, -1, -2, 0, 14, 0, 0));
 
         LinearLayout c5 = section(p, "Über BildWerk");
         c5.addView(Ui.text(this, titleWithVersion("BildWerk", 0.5f), 16, Ui.TEXT, Ui.SEMI));
@@ -1896,12 +1897,44 @@ public class MainActivity extends Activity {
         return Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
     }
 
+    boolean granted(String p) { return checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED; }
+
+    boolean[] permOk() {
+        return new boolean[]{notifOk(), getPackageManager().canRequestPackageInstalls(), btAllowed(),
+                granted(Manifest.permission.ACCESS_MEDIA_LOCATION), granted(Manifest.permission.ACCESS_COARSE_LOCATION)};
+    }
+
+    boolean allPermsOk() { for (boolean b : permOk()) if (!b) return false; return true; }
+
+    /** Alle Berechtigungen der App als Liste (Reihenfolge wie permOk). */
+    TextView[] permRows(LinearLayout pc) {
+        TextView[] t = new TextView[5];
+        t[0] = permRow(pc, "Benachrichtigungen", "Damit BildWerk nach einem Update fragt, ob es sich öffnen soll", v -> askNotif());
+        t[1] = permRow(pc, "Apps installieren", "Für Updates direkt aus BildWerk", v -> askInstallPermission());
+        t[2] = permRow(pc, "Bluetooth", "Für den Pearl N200 Pro", v -> askBt());
+        t[3] = permRow(pc, "Standort in Fotos", "Damit Wetter-Rahmen den Aufnahmeort erkennen", v -> requestPermissions(new String[]{Manifest.permission.ACCESS_MEDIA_LOCATION}, REQ_MEDIA_LOC + 100));
+        t[4] = permRow(pc, "Ungefährer Standort", "Für „📍 Aktueller Standort“ bei Wetter-Rahmen", v -> requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOC + 100));
+        return t;
+    }
+
+    /** Alle Laufzeit-Berechtigungen auf einmal anfragen, danach ggf. „Apps installieren“. */
+    void askAll() {
+        List<String> need = new ArrayList<>();
+        if (Build.VERSION.SDK_INT >= 33 && !notifOk()) need.add(Manifest.permission.POST_NOTIFICATIONS);
+        if (Build.VERSION.SDK_INT >= 31 && !btAllowed()) { need.add(Manifest.permission.BLUETOOTH_CONNECT); need.add(Manifest.permission.BLUETOOTH_SCAN); }
+        if (!granted(Manifest.permission.ACCESS_MEDIA_LOCATION)) need.add(Manifest.permission.ACCESS_MEDIA_LOCATION);
+        if (!granted(Manifest.permission.ACCESS_COARSE_LOCATION)) need.add(Manifest.permission.ACCESS_COARSE_LOCATION);
+        askedMediaLoc = true;
+        if (!need.isEmpty()) requestPermissions(need.toArray(new String[0]), REQ_ALL);
+        else askInstallPermission();
+    }
+
     void refreshPermStatus() {
-        boolean[] ok = {notifOk(), getPackageManager().canRequestPackageInstalls()};
+        boolean[] ok = permOk();
         TextView[][] sets = {permStatus, infoPerm};
         for (TextView[] set : sets) {
             if (set == null) continue;
-            for (int i = 0; i < 2; i++) {
+            for (int i = 0; i < set.length; i++) {
                 if (set[i] == null) continue;
                 set[i].setText(ok[i] ? "Erlaubt ✓" : "Erlauben");
                 Ui.setChip(this, set[i], !ok[i]);
@@ -1922,6 +1955,7 @@ public class MainActivity extends Activity {
         refreshPermStatus();
         if (rc == REQ_BT) refreshBonded();
         if (rc == REQ_MEDIA_LOC) loadWeather(true);
+        if (rc == REQ_ALL && !getPackageManager().canRequestPackageInstalls()) askInstallPermission();
         if (rc == REQ_LOC && afterLocPermission != null && g.length > 0 && g[0] == PackageManager.PERMISSION_GRANTED) { Runnable r = afterLocPermission; afterLocPermission = null; r.run(); }
     }
 
@@ -2061,14 +2095,16 @@ public class MainActivity extends Activity {
         }
         LinearLayout nw = Ui.card(this);
         nw.addView(Ui.text(this, "Neu in Version " + version, 15, Ui.GOLD, Ui.SEMI));
-        nw.addView(Ui.text(this, "•  Neu: Kategorie „Elegant“ mit 12 edlen Rahmen – Art déco, Bordeaux, Marmor, Smaragd, Nachtblau, Champagner, Roségold, Lorbeer, Barock, Schwarz & Gold, Passepartout, Aquarell\n•  Goldornamente, Marmor-Maserung, gesperrte Schriften\n•  Jetzt 62 Rahmen", 14, Ui.TEXT, Ui.REG), Ui.lpm(this, -1, -2, 0, 6, 0, 0));
+        nw.addView(Ui.text(this, "•  Neu: Alle Berechtigungen gesammelt auf einen Blick – mit „Alle erlauben“\n•  Neu: Updates kommen jetzt zuverlässig über GitHub (auch ohne Release)\n•  Update-Fenster mittig im BildWerk-Design\n•  62 Rahmen inkl. „Elegant“, Text-Editor, Wetter, Teilen, Pearl & Fotodrucker", 14, Ui.TEXT, Ui.REG), Ui.lpm(this, -1, -2, 0, 6, 0, 0));
         b.addView(nw, Ui.lpm(this, -1, -2, 0, 10, 0, 0));
-        if (firstStart) {
+        if (firstStart || !allPermsOk()) {
             LinearLayout pc = Ui.card(this);
             pc.addView(Ui.text(this, "Kurz einrichten", 15, Ui.GOLD, Ui.SEMI));
-            infoPerm = new TextView[2];
-            infoPerm[0] = permRow(pc, "Benachrichtigungen", "Damit BildWerk nach einem Update fragt, ob es sich öffnen soll", v -> askNotif());
-            infoPerm[1] = permRow(pc, "Apps installieren", "Für Updates aus BildWerk", v -> askInstallPermission());
+            pc.addView(Ui.text(this, "Alle Berechtigungen auf einen Blick – du kannst sie später unter Einstellungen ändern.", 12, Ui.MUTED, Ui.REG), Ui.lpm(this, -1, -2, 0, 4, 0, 6));
+            infoPerm = permRows(pc);
+            TextView all = Ui.button(this, "Alle erlauben", true);
+            all.setOnClickListener(v -> askAll());
+            pc.addView(all, Ui.lpm(this, -1, -2, 0, 16, 0, 0));
             b.addView(pc, Ui.lpm(this, -1, -2, 0, 14, 0, 0));
             refreshPermStatus();
         }
@@ -2157,6 +2193,18 @@ public class MainActivity extends Activity {
                 }
             }).start();
         });
-        showSheet(d, b);
+        ScrollView sv = new ScrollView(this);
+        sv.setBackground(Ui.round(0xFF100D08, dp(28), 0x55D4AF37, dp(1)));
+        sv.addView(b);
+        d.setContentView(sv);
+        Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(0));
+            w.setLayout(Math.min(getResources().getDisplayMetrics().widthPixels - dp(40), dp(460)), -2);
+            w.setGravity(Gravity.CENTER);
+            w.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            w.setDimAmount(0.7f);
+        }
+        d.show();
     }
 }

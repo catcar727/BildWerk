@@ -26,7 +26,41 @@ final class Updater {
 
     static final class Release { String version, notes, apkUrl; long apkSize; }
 
+    /** Zuerst GitHub-Releases, sonst die Update-Datei im Repo (update/latest.json). */
     static Release latest() throws IOException {
+        IOException err = null;
+        try { Release r = fromReleases(); if (r != null) return r; } catch (IOException e) { err = e; }
+        try { Release r = fromRepo(); if (r != null) return r; } catch (IOException e) { if (err == null) err = e; }
+        if (err != null) throw err;
+        return null;
+    }
+
+    static Release fromRepo() throws IOException {
+        String base = "https://raw.githubusercontent.com/" + REPO + "/main/update/";
+        HttpURLConnection h = (HttpURLConnection) new URL(base + "latest.json?t=" + System.currentTimeMillis() / 60000).openConnection();
+        h.setConnectTimeout(8000);
+        h.setReadTimeout(10000);
+        h.setRequestProperty("User-Agent", "BildWerk");
+        h.setUseCaches(false);
+        try {
+            if (h.getResponseCode() != 200) return null;
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            try (InputStream in = h.getInputStream()) { byte[] buf = new byte[8192]; int n; while ((n = in.read(buf)) > 0) b.write(buf, 0, n); }
+            JSONObject o = new JSONObject(b.toString("UTF-8"));
+            Release r = new Release();
+            r.version = o.optString("version", "").replaceFirst("^[vV]", "");
+            r.notes = o.optString("notes", "").trim();
+            String apk = o.optString("apk", "");
+            if (r.version.isEmpty() || apk.isEmpty()) return null;
+            r.apkUrl = apk.startsWith("http") ? apk : base + apk;
+            r.apkSize = o.optLong("size", 0);
+            return r;
+        } catch (org.json.JSONException e) {
+            return null;
+        } finally { h.disconnect(); }
+    }
+
+    static Release fromReleases() throws IOException {
         HttpURLConnection h = (HttpURLConnection) new URL("https://api.github.com/repos/" + REPO + "/releases/latest").openConnection();
         h.setConnectTimeout(8000);
         h.setReadTimeout(10000);

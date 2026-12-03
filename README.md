@@ -11,7 +11,7 @@ Eigene Android-App von Christian Hitzler zum Drucken von Fotos auf dem **Liene P
 - Teilen (WhatsApp, Mail …) oder in der Galerie speichern – ohne Drucker, in hoher Auflösung
 - Formate 4×6" und 4×7", Kopien, Druckfortschritt (Gelb, Magenta, Cyan, Schutzschicht)
 - Wartung: Druckkopf reinigen, weiterdrucken, Auftrag abbrechen
-- Updates über GitHub-Releases dieses Repos
+- Updates bei jedem Start: zuerst GitHub-Releases, sonst `update/latest.json` + APK in diesem Repo
 
 Gebaut ohne Gradle mit `build.sh` (aapt2 → javac → d8 → apksigner). Der Signatur-Schlüssel liegt nicht im Repo.
 
