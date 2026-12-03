@@ -8,6 +8,7 @@ Eigene Android-App von Christian Hitzler zum Drucken von Fotos auf dem **Liene P
 - 38 gezeichnete Rahmen: Klassisch, Polaroid, Urlaub, Anlässe, Jahreszeiten, Lustig – Rahmentext in Schrift und Farbe anpassbar
 - 5 Wetter-Rahmen: Wetter zum Aufnahmezeitpunkt (Ort & Zeit aus EXIF oder per Suche, Daten von Open-Meteo)
 - Text-Editor: beliebig viele Texte, 13 Schriften (OFL), 12 Farben, Schatten/Kontur/Banner, Drehung, Ziehen & Zoomen
+- Teilen (WhatsApp, Mail …) oder in der Galerie speichern – ohne Drucker, in hoher Auflösung
 - Formate 4×6" und 4×7", Kopien, Druckfortschritt (Gelb, Magenta, Cyan, Schutzschicht)
 - Wartung: Druckkopf reinigen, weiterdrucken, Auftrag abbrechen
 - Updates über GitHub-Releases dieses Repos

@@ -538,6 +538,11 @@ public class MainActivity extends Activity {
         pickBtn.setOnClickListener(v -> pickPhoto());
         printBtn.setOnClickListener(v -> startPrint());
         addPair(p, pickBtn, printBtn, 18);
+        TextView shareBtn = Ui.button(this, "Teilen", false);
+        TextView saveBtn = Ui.button(this, "In Galerie speichern", false);
+        shareBtn.setOnClickListener(v -> exportImage(true));
+        saveBtn.setOnClickListener(v -> exportImage(false));
+        addPair(p, shareBtn, saveBtn, 10);
         updatePrintUi();
         return sv;
     }
@@ -1053,6 +1058,59 @@ public class MainActivity extends Activity {
             ((TextView) ((LinearLayout) v).getChildAt(1)).setTextColor(on ? Ui.GOLD : Ui.MUTED);
             ((LinearLayout) v).getChildAt(0).invalidate();
         }
+    }
+
+    /** Fertiges Bild mit Rahmen & Texten erzeugen und teilen bzw. in der Galerie speichern. */
+    void exportImage(boolean share) {
+        if (photo == null) { pickPhoto(); return; }
+        int[] f = Texte.FORMATE[ptype][format];
+        float k = 2700f / Math.max(f[1], f[2]);
+        int pw = Math.round(f[1] * k), ph = Math.round(f[2] * k);
+        final Bitmap out;
+        try { out = crop.render(photo, pw, ph, false); }
+        catch (OutOfMemoryError e) { toast("Zu wenig Speicher für das Bild"); return; }
+        final String name = "BildWerk_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.GERMANY).format(new Date()) + ".jpg";
+        toast(share ? "Bild wird vorbereitet …" : "Wird gespeichert …");
+        bg.execute(() -> {
+            String err = null;
+            Uri uri = null;
+            try {
+                if (share) {
+                    File dir = new File(getCacheDir(), "share");
+                    dir.mkdirs();
+                    File[] old = dir.listFiles();
+                    if (old != null) for (File o : old) o.delete();
+                    File file = new File(dir, name);
+                    try (FileOutputStream fo = new FileOutputStream(file)) { out.compress(Bitmap.CompressFormat.JPEG, 93, fo); }
+                    uri = ShareProvider.uriFor(file);
+                } else {
+                    android.content.ContentValues cv = new android.content.ContentValues();
+                    cv.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+                    cv.put(MediaStore.MediaColumns.MIME_TYPE, "image/jpeg");
+                    cv.put(MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/BildWerk");
+                    cv.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                    uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+                    if (uri == null) throw new Exception("Galerie nicht erreichbar");
+                    try (java.io.OutputStream os = getContentResolver().openOutputStream(uri)) { out.compress(Bitmap.CompressFormat.JPEG, 95, os); }
+                    android.content.ContentValues done = new android.content.ContentValues();
+                    done.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                    getContentResolver().update(uri, done, null, null);
+                }
+                log((share ? "Geteilt: " : "Gespeichert: ") + name + " (" + out.getWidth() + "×" + out.getHeight() + ")");
+            } catch (Exception e) { err = e.getMessage(); }
+            out.recycle();
+            final Uri u = uri; final String ef = err;
+            ui.post(() -> {
+                if (ef != null) { toast("Fehlgeschlagen: " + ef); return; }
+                if (share) {
+                    Intent s = new Intent(Intent.ACTION_SEND).setType("image/jpeg");
+                    s.putExtra(Intent.EXTRA_STREAM, u);
+                    s.setClipData(ClipData.newRawUri(name, u));
+                    s.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivity(Intent.createChooser(s, "Bild teilen"));
+                } else toast("Gespeichert in Galerie → Bilder/BildWerk");
+            });
+        });
     }
 
     void setProgress(String s, float frac) {
@@ -1984,6 +2042,7 @@ public class MainActivity extends Activity {
                 {"Text-Editor", "Beliebig viele Texte aufs Bild – 13 Schriften, 12 Farben, Schatten, Kontur oder Banner, frei drehbar und verschiebbar."},
                 {"Papierformate", "Fotodrucker: 4 × 6\" und 4 × 7\" · Pearl: 2 × 3\" und 4 × 7\" – wird nach dem Verbinden erkannt."},
                 {"Kopien & Fortschritt", "Bis zu 20 Kopien, und du siehst jeden Druckschritt: Gelb, Magenta, Cyan, Schutzschicht."},
+                {"Teilen & Speichern", "Fertige Bilder mit Rahmen und Text per WhatsApp, Mail & Co. verschicken oder in der Galerie speichern – ganz ohne Drucker."},
                 {"Aus der Galerie teilen", "Foto in der Galerie teilen → BildWerk wählen → drucken."},
                 {"Wartung", "Druckkopf reinigen, nach einer Störung weiterdrucken, Aufträge abbrechen."},
                 {"Fehler auf Deutsch", "Papier leer, Farbband leer, Deckel offen … klar verständlich."}
@@ -2002,7 +2061,7 @@ public class MainActivity extends Activity {
         }
         LinearLayout nw = Ui.card(this);
         nw.addView(Ui.text(this, "Neu in Version " + version, 15, Ui.GOLD, Ui.SEMI));
-        nw.addView(Ui.text(this, "•  Neu: 5 Wetter-Rahmen mit dem Wetter zum Aufnahmezeitpunkt (WetterWerk-Look, Polaroid, Reisetagebuch, Plakette, schlicht)\n•  Ort & Zeit kommen aus dem Foto – oder du wählst sie selbst\n•  Wetterdaten von Open-Meteo (Archiv bis 1940)\n•  Text-Editor, 38 Rahmen, Auto-Zuschnitt, Pearl & Fotodrucker", 14, Ui.TEXT, Ui.REG), Ui.lpm(this, -1, -2, 0, 6, 0, 0));
+        nw.addView(Ui.text(this, "•  Neu: „Teilen“ – fertiges Bild mit Rahmen & Text direkt verschicken\n•  Neu: „In Galerie speichern“ (Bilder/BildWerk), in hoher Auflösung\n•  Wetter-Rahmen, Text-Editor, 38 Rahmen, Pearl & Fotodrucker", 14, Ui.TEXT, Ui.REG), Ui.lpm(this, -1, -2, 0, 6, 0, 0));
         b.addView(nw, Ui.lpm(this, -1, -2, 0, 10, 0, 0));
         if (firstStart) {
             LinearLayout pc = Ui.card(this);

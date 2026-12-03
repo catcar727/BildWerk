@@ -280,13 +280,16 @@ final class CropView extends View {
     }
 
     /** Fertiges Druckbild im Hochformat (Pixel des Druckers). */
-    Bitmap render(Bitmap full, int pw, int ph) {
+    Bitmap render(Bitmap full, int pw, int ph) { return render(full, pw, ph, true); }
+
+    /** forPrinter = true: immer Hochformat (wie der Drucker es braucht); false: so, wie es angezeigt wird. */
+    Bitmap render(Bitmap full, int pw, int ph, boolean forPrinter) {
         int w = landscape ? ph : pw, h = landscape ? pw : ph;
         Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(out);
         c.drawColor(Color.WHITE);
         compose(c, new RectF(0, 0, w, h), full != null ? full : bmp, rahmen, text, cx, cy, zoom, fit, capFont, capColor, layers);
-        if (landscape) {
+        if (landscape && forPrinter) {
             Matrix r = new Matrix();
             r.postRotate(90);
             Bitmap rot = Bitmap.createBitmap(out, 0, 0, w, h, r, true);
