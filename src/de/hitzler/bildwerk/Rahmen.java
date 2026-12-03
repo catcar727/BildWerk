@@ -15,7 +15,7 @@ import java.util.Random;
 
 /** Rahmen, die per Code gezeichnet werden – passen dadurch zu jedem Papier und jeder Ausrichtung. */
 final class Rahmen {
-    static final String[] KATEGORIEN = {"Alle", "Elegant", "Klassisch", "Polaroid", "Urlaub", "Anlässe", "Jahreszeiten", "Wetter", "Lustig"};
+    static final String[] KATEGORIEN = {"Alle", "Weihnachten", "Elegant", "Klassisch", "Polaroid", "Urlaub", "Anlässe", "Jahreszeiten", "Wetter", "Lustig"};
 
     final int kind;
     final String name, cat;
@@ -40,6 +40,25 @@ final class Rahmen {
     boolean isWetter() { return kind >= W_WERK && kind <= W_MINI; }
 
     static final Rahmen[] ALLE = {
+            new Rahmen(Weihnacht.TANNE_U, "Tanne · unten", "Weihnachten"),
+            new Rahmen(Weihnacht.SCHNEE_U, "Schnee · unten", "Weihnachten"),
+            new Rahmen(Weihnacht.KERZE_U, "Kerzenlicht · unten", "Weihnachten"),
+            new Rahmen(Weihnacht.ROT_O, "Lichterkette · oben", "Weihnachten"),
+            new Rahmen(Weihnacht.NACHT_O, "Sternennacht · oben", "Weihnachten"),
+            new Rahmen(Weihnacht.LEBKUCHEN_O, "Lebkuchen · oben", "Weihnachten"),
+            new Rahmen(Weihnacht.NACHT_L, "Nachtblau · links", "Weihnachten"),
+            new Rahmen(Weihnacht.TANNE_L, "Tannengrün · links", "Weihnachten"),
+            new Rahmen(Weihnacht.CREME_R, "Creme · rechts", "Weihnachten"),
+            new Rahmen(Weihnacht.ROT_R, "Weihnachtsrot · rechts", "Weihnachten"),
+            new Rahmen(Weihnacht.GOLD_A, "Goldglanz · rundum", "Weihnachten"),
+            new Rahmen(Weihnacht.WINTER_A, "Winterzauber · rundum", "Weihnachten"),
+            new Rahmen(Weihnacht.ECKE_UL, "Sternenecke · unten links", "Weihnachten"),
+            new Rahmen(Weihnacht.ECKE_OR, "Schneeecke · oben rechts", "Weihnachten"),
+            new Rahmen(Weihnacht.MARKT_B, "Weihnachtsmarkt · oben & unten", "Weihnachten"),
+            new Rahmen(Weihnacht.KUGEL_K, "Schneekugel", "Weihnachten"),
+            new Rahmen(Weihnacht.GESCHENK_U, "Geschenk · unten", "Weihnachten"),
+            new Rahmen(Weihnacht.ADVENT_U, "Adventskranz · unten", "Weihnachten"),
+            new Rahmen(Weihnacht.POLA_U, "Polaroid weich", "Weihnachten"),
             new Rahmen(ARTDECO, "Art déco", "Elegant"),
             new Rahmen(BORDEAUX, "Bordeaux", "Elegant"),
             new Rahmen(MARMOR, "Marmor", "Elegant"),
@@ -74,7 +93,7 @@ final class Rahmen {
             new Rahmen(CAMPING, "Camping", "Urlaub"),
             new Rahmen(GEBURTSTAG, "Geburtstag", "Anlässe"),
             new Rahmen(BALLONS, "Luftballons", "Anlässe"),
-            new Rahmen(WEIHNACHT, "Weihnachten", "Anlässe"),
+            new Rahmen(WEIHNACHT, "Klassisch rot", "Weihnachten"),
             new Rahmen(OSTERN, "Ostern", "Anlässe"),
             new Rahmen(HOCHZEIT, "Hochzeit", "Anlässe"),
             new Rahmen(BABY, "Baby", "Anlässe"),
@@ -116,6 +135,7 @@ final class Rahmen {
     }
 
     boolean hasText() {
+        if (Weihnacht.is(kind)) return true;
         switch (kind) {
             case POLAROID: case POLA_MINT: case POLA_ROSA: case POSTKARTE: case STRAND: case BERGE:
             case STEMPEL: case GEBURTSTAG: case COMIC: case WEIHNACHT: case KREIDE: case TICKET: case OSTERN:
@@ -129,6 +149,7 @@ final class Rahmen {
     }
 
     String defaultText() {
+        if (Weihnacht.is(kind)) return Weihnacht.text(kind);
         Calendar c = Calendar.getInstance();
         int y = c.get(Calendar.YEAR);
         String monat = c.getDisplayName(Calendar.MONTH, Calendar.LONG, Locale.GERMANY);
@@ -182,6 +203,7 @@ final class Rahmen {
 
     /** Fotofenster innerhalb des Papiers (w × h). */
     RectF window(float w, float h) {
+        if (Weihnacht.is(kind)) return Weihnacht.window(kind, w, h);
         float u = u(w, h);
         switch (kind) {
             case OHNE: return new RectF(0, 0, w, h);
@@ -232,6 +254,7 @@ final class Rahmen {
 
     /** Hintergrund (unter dem Foto). */
     void back(Canvas c, float w, float h) {
+        if (Weihnacht.is(kind)) { Weihnacht.back(kind, c, w, h); return; }
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         int bg;
         switch (kind) {
@@ -476,6 +499,7 @@ final class Rahmen {
 
     /** Standardschrift des Rahmentexts (Index in Schriften), -1 = fest eingebaut. */
     int defaultFont() {
+        if (Weihnacht.is(kind)) return Weihnacht.font(kind);
         switch (kind) {
             case WEIHNACHT: case HOCHZEIT: return 2;
             case W_TAGEBUCH: case ABSCHLUSS: case MUSEUM: return 7;
@@ -507,6 +531,7 @@ final class Rahmen {
     }
 
     private void frontInner(Canvas c, float w, float h, String text) {
+        if (Weihnacht.is(kind)) { Weihnacht.front(kind, c, w, h, text); return; }
         float u = u(w, h);
         RectF win = window(w, h);
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);

@@ -3,7 +3,7 @@
 const N = window.N || null;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const VER = N ? N.version() : '1.10';
+const VER = N ? N.version() : '1.11';
 const VCODE = N ? +N.versionCode() : 10;
 const UPD_REPO = 'catcar727/BildWerk';
 const LS = {
@@ -666,7 +666,7 @@ const ART = {
 const INTRO = [
   {art: 'logo', t: 'Willkommen bei BildWerk', p: 'Deine Fotos auf dem Liene Photo Printer (WLAN) und dem Pearl N200 Pro (Bluetooth) – mit Rahmen, Texten und dem Wetter vom Aufnahmetag.'},
   {art: 'print', t: 'Foto wählen, drucken', p: 'Oben tippst du auf das Bild und wählst ein Foto. Unten „Drucken“ – BildWerk verbindet sich bei Bedarf selbst mit dem zuletzt genutzten Drucker.'},
-  {art: 'frames', t: '62 Rahmen – oder keiner', p: 'Ganz vorn steht „Ohne Rahmen“ für randlose Fotos. Dazu: elegant, klassisch, Polaroid, Urlaub, Anlässe, Jahreszeiten, Wetter und Lustiges. Die Vorschau zeigt jeden Rahmen gleich mit deinem Foto.'},
+  {art: 'frames', t: '81 Rahmen – oder keiner', p: 'Ganz vorn steht „Ohne Rahmen“ für randlose Fotos. Dazu: Weihnachten, elegant, klassisch, Polaroid, Urlaub, Anlässe, Jahreszeiten, Wetter und Lustiges. Die Vorschau zeigt jeden Rahmen gleich mit deinem Foto.'},
   {art: 'crop', t: 'Passt automatisch', p: 'BildWerk sucht Gesichter und setzt den Ausschnitt. Mit einem Finger verschiebst du, mit zwei Fingern zoomst du. „Ganzes Bild“ zeigt das Foto ohne Beschnitt.'},
   {art: 'text', t: 'Texte in 13 Schriften', p: 'Den Rahmentext änderst du direkt. Eigene Texte setzt du frei ins Bild – mit Farbe, Schatten, Kontur oder Banner.'},
   {art: 'weather', t: 'Wetter zur Aufnahme', p: 'Wetter-Rahmen zeigen Temperatur, Himmel und Ort vom Moment der Aufnahme. Fehlt der Ort im Foto, wählst du ihn einfach aus.'},
@@ -675,6 +675,8 @@ const INTRO = [
   {art: 'feedback', t: 'Feedback & Updates', p: 'Unten in der Leiste: Bild, Drucker, Feedback und Einstellungen. Neue Versionen findet BildWerk bei jedem Öffnen selbst.'}
 ];
 const NEWS = [
+  {v: '1.11', art: 'frames', t: '19 Weihnachtsrahmen', p: 'Neue Kategorie „Weihnachten“: Text unten, oben, links, rechts, in der Ecke oder rundum. Dazu Schneekugel, Geschenk, Adventskranz und Weihnachtsmarkt.'},
+  {v: '1.11', art: 'crop', t: 'Weicher Übergang', p: 'Bei den neuen Rahmen läuft dein Foto sanft in die Rahmenfarbe aus, ohne harte Kante. Der Text sitzt im Auslauf und bleibt gut lesbar.'},
   {v: '1.10', art: 'frames', t: 'Ohne Rahmen drucken', p: '„Ohne Rahmen“ steht jetzt in jeder Rahmen-Kategorie ganz vorn – ein Tipp, und das Foto wird randlos über das ganze Papier gedruckt.'},
   {v: '1.9', art: 'nav', t: 'Neuer Aufbau', p: 'BildWerk sieht jetzt aus wie FunkStille, WetterWerk und MuskelWerk: reines Schwarz, feine Linien, unten Bild, Drucker, Feedback und Einstellungen.'},
   {v: '1.9', art: 'polli', t: 'Polli ist da', p: 'Dein neuer Begleiter zeigt, ob der Drucker verbunden ist, druckt sichtbar mit und hat Tipps parat.'},

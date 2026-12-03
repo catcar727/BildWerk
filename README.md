@@ -5,7 +5,7 @@ Eigene Android-App von Christian Hitzler zum Drucken von Fotos auf dem **Liene P
 - Zwei Drucker: Liene Photo Printer (WLAN) und Liene Pearl N200 Pro (Bluetooth, seriell, unverschlüsselt)
 - Verbindung per WLAN-Direkt (10.192.168.1:5556) oder im Heim-WLAN (mDNS `_hniot._tcp`)
 - Foto wählen oder aus der Galerie teilen, Auto-Zuschnitt mit Gesichtserkennung, manuell verschieben/zoomen, Füllen oder ganzes Bild
-- 62 gezeichnete Rahmen: Elegant, Klassisch, Polaroid, Urlaub, Anlässe, Jahreszeiten, Lustig – Rahmentext in Schrift und Farbe anpassbar
+- 81 gezeichnete Rahmen: Weihnachten (mit weichem Auslauf des Fotos), Elegant, Klassisch, Polaroid, Urlaub, Anlässe, Jahreszeiten, Lustig – Rahmentext in Schrift und Farbe anpassbar
 - 5 Wetter-Rahmen: Wetter zum Aufnahmezeitpunkt (Ort & Zeit aus EXIF oder per Suche, Daten von Open-Meteo)
 - Text-Editor: beliebig viele Texte, 13 Schriften (OFL), 12 Farben, Schatten/Kontur/Banner, Drehung, Ziehen & Zoomen
 - Teilen (WhatsApp, Mail …) oder in der Galerie speichern – ohne Drucker, in hoher Auflösung
