@@ -3,7 +3,7 @@
 const N = window.N || null;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const VER = N ? N.version() : '1.15';
+const VER = N ? N.version() : '1.16';
 const VCODE = N ? +N.versionCode() : 10;
 const UPD_REPO = 'catcar727/BildWerk';
 const LS = {
@@ -97,7 +97,7 @@ function renderHero(msg) {
   let t, s, mouth = 'M52 63q8 6 16 0';
   if (printing) { f.classList.add('busy'); t = 'Druckt …'; s = 'Gleich hältst du dein Foto in der Hand.'; mouth = 'M53 63q7 4 14 0'; }
   else if (!hasContent()) { f.classList.add(conn.open ? 'happy' : 'sleepy'); t = 'Foto wählen'; s = conn.open ? pn + ' ist bereit.' : 'Tipp auf das Bild unten, um loszulegen.'; mouth = conn.open ? 'M50 62q10 9 20 0' : 'M55 64h10'; }
-  else if (conn.open) { f.classList.add('happy'); t = 'Bereit'; s = pn + ' verbunden · ' + (formats[S.fmt] || {}).n; mouth = 'M50 62q10 9 20 0'; }
+  else if (conn.open) { f.classList.add('happy'); t = 'Bereit'; s = pn + ' verbunden · ' + (formats[S.fmt] || {}).n + (paper.left != null ? ' · noch ' + paper.left + ' Blatt' : ''); mouth = 'M50 62q10 9 20 0'; }
   else { t = 'Fast fertig'; s = 'Kein Drucker verbunden. Teilen geht trotzdem.'; }
   $('#sayT').textContent = t; $('#sayS').textContent = s;
   $('#mouth').setAttribute('d', mouth);
@@ -642,9 +642,47 @@ $('#edDel').addEventListener('click', () => {
   closeEditor(); toast('Text gelöscht');
 });
 
+/* ---------- Papier-Zähler ----------
+   Die Drucker melden keinen Füllstand, nur „Papier leer“. BildWerk zählt deshalb selbst:
+   „Neu eingelegt“ setzt auf die Packungsgröße, jeder Druck zählt herunter. */
+const PACKS = [[10, 20, 36, 50, 54, 108], [10, 20, 30, 50]];
+const PAPER_EMPTY = [-7101, -7201, -7203];
+const paperDefault = t => ({pack: t === 1 ? 10 : 20, left: null});
+let paper = Object.assign(paperDefault(ptype), LS.get('paper' + ptype, {}));
+let printCopies = 0;
+function savePaper() { LS.set('paper' + ptype, paper); renderPaper(); if (view === 'prn') renderPrinter(); renderHero(); }
+function loadPaper() { paper = Object.assign(paperDefault(ptype), LS.get('paper' + ptype, {})); renderPaper(); }
+function renderPaper() {
+  const l = paper.left, bar = $('#paperBar');
+  if (l == null) {
+    $('#paperLeft').textContent = 'Noch nicht gezählt – nach dem Einlegen antippen';
+    bar.hidden = true;
+  } else {
+    $('#paperLeft').innerHTML = l === 0 ? '<b>Leer</b> – bitte neues Papier einlegen' : 'Noch <b>' + l + '</b> von ' + paper.pack + ' Blatt';
+    bar.hidden = false;
+    $('#paperFill').style.width = Math.max(3, Math.round(100 * l / paper.pack)) + '%';
+    bar.classList.toggle('low', l > 0 && l <= 2); bar.classList.toggle('out', l === 0);
+  }
+}
+function paperRefill(pack) {
+  if (pack) paper.pack = pack;
+  paper.left = paper.pack; savePaper();
+  toast('Papier-Zähler steht auf ' + paper.pack + ' Blatt');
+}
+$('#paperNew').addEventListener('click', () => paperRefill());
+function paperAfterPrint(o) {
+  if (paper.left == null) return;
+  const used = o.ok ? printCopies : Math.max(0, o.printed > 0 ? o.printed : 0);
+  paper.left = Math.max(0, paper.left - used);
+  if (PAPER_EMPTY.includes(o.code)) paper.left = 0;
+  savePaper();
+  if (paper.left === 0) confirmSheet('Papier ist leer', 'Leg ein neues Papierpaket (' + paper.pack + ' Blatt) ein. Danach setzt BildWerk den Zähler wieder auf voll.', 'Neu eingelegt', () => paperRefill());
+  else if (paper.left <= 2) toast('Nur noch ' + paper.left + ' Blatt Papier im Drucker');
+}
+
 /* ---------- Ausgabe ---------- */
 function renderPrint() {
-  const max = ptype === 1 ? 9 : 20;
+  const max = ptype === 1 ? 10 : 20;
   if (S.copies > max) S.copies = max;
   $('#copies').textContent = S.copies;
   const b = $('#printBtn');
@@ -653,14 +691,23 @@ function renderPrint() {
   $('#copiesNote').textContent = 'Kopien pro Druck · höchstens ' + max;
 }
 $('#cMinus').addEventListener('click', () => { S.copies = Math.max(1, S.copies - 1); renderPrint(); });
-$('#cPlus').addEventListener('click', () => { S.copies = Math.min(ptype === 1 ? 9 : 20, S.copies + 1); renderPrint(); });
+$('#cPlus').addEventListener('click', () => { S.copies = Math.min(ptype === 1 ? 10 : 20, S.copies + 1); renderPrint(); });
 $('#printBtn').addEventListener('click', () => {
   if (!hasContent()) return colOn() ? toast('Tippe auf ein Feld, um ein Foto einzusetzen') : pickPhoto();
   if (!N) return toast('Drucken geht nur auf dem Handy');
+  if (paper.left != null && S.copies > paper.left) {
+    return confirmSheet(paper.left ? 'Nur noch ' + paper.left + ' Blatt' : 'Papier ist leer',
+      paper.left ? 'Du möchtest ' + S.copies + ' Kopien drucken, laut Zähler sind aber nur noch ' + paper.left + ' Blatt im Drucker.' : 'Laut Zähler ist kein Papier mehr im Drucker. Hast du schon neues eingelegt?',
+      paper.left ? 'Trotzdem drucken' : 'Neu eingelegt – drucken', () => { if (!paper.left) paperRefill(); startPrintNow(); });
+  }
+  startPrintNow();
+});
+function startPrintNow() {
+  printCopies = S.copies;
   printing = true; renderPrint(); renderHero('Ich schicke das Bild an den Drucker.');
   $('#prState').className = 'prstate';
   N.print(stateJson(), S.fmt, S.copies);
-});
+}
 $('#shareBtn').addEventListener('click', () => { if (!hasContent()) return pickPhoto(); toast('Bild wird vorbereitet …'); N && N.share(stateJson(), S.fmt); });
 $('#saveBtn').addEventListener('click', () => { if (!hasContent()) return pickPhoto(); toast('Wird gespeichert …'); N && N.save(stateJson(), S.fmt); });
 window.onPrint = o => {
@@ -671,6 +718,7 @@ window.onPrint = o => {
   bar.hidden = !!o.done && !o.ok;
   $('#prFill').style.width = (o.f < 0 ? 12 : Math.round(o.f * 100)) + '%';
   renderPrint();
+  if (o.done) paperAfterPrint(o);
   if (o.done) renderHero(o.ok ? 'Geschafft! Viel Freude mit dem Foto.' : 'Das hat nicht geklappt. Unter „Drucker“ findest du Hilfe.');
   else renderHero();
 };
@@ -708,6 +756,10 @@ function renderPrinter() {
   }
   h += '<div class="sec"><h2>Gerät</h2><div id="devInfo">' + (printerRows && conn.open ? printerRows.map(r => `<div class="dev"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('') : '<div class="note" style="margin:0">Verbinde dich, um Modell, Firmware, Papier und Akku zu sehen.</div>') + '</div>' +
     (conn.open ? '<div class="btns" style="margin-top:10px"><button class="btn" data-a="info">Aktualisieren</button></div>' : '') + '</div>';
+  h += '<div class="sec"><h2>Papier-Zähler</h2><div class="note" style="margin:0 0 10px">Der Drucker meldet keinen Füllstand, nur „Papier leer“. BildWerk zählt deshalb selbst mit: nach dem Einlegen „Neu eingelegt“ antippen, jeder Druck zählt herunter.</div>' +
+    '<div class="fb-l" style="margin-top:0">Blatt pro Paket</div><div class="chips" id="packs">' + PACKS[ptype].map(n => `<button class="chip ${n === paper.pack ? 'on' : ''}" data-pack="${n}">${n}</button>`).join('') + '</div>' +
+    `<div class="set" style="margin-top:10px"><div class="l">Im Drucker<small>${paper.left == null ? 'noch nicht gezählt' : 'von ' + paper.pack + ' Blatt'}</small></div><div class="step"><button data-pl="-1" aria-label="Weniger">−</button><b>${paper.left == null ? '–' : paper.left}</b><button data-pl="1" aria-label="Mehr">+</button></div></div>` +
+    '<div class="btns"><button class="btn solid" data-a="refill">Neues Papier eingelegt</button></div></div>';
   h += '<div class="sec"><h2>Wartung</h2><div class="btns">' + (ptype === 0 ? '<button class="btn" data-a="clean">Druckkopf reinigen</button>' : '') +
     '<button class="btn" data-a="resume">Weiterdrucken</button><button class="btn" data-a="cancel">Auftrag abbrechen</button><button class="btn" data-a="log">Protokoll</button></div></div>';
   $('#prnBody').innerHTML = h;
@@ -716,13 +768,16 @@ function renderPrinter() {
 $('#ptypes').addEventListener('click', e => {
   const b = e.target.closest('[data-p]'); if (!b) return;
   if (printing) return toast('Bitte warten, bis der Druck fertig ist');
-  ptype = +b.dataset.p; printerRows = null; btFoundList = [];
+  ptype = +b.dataset.p; printerRows = null; btFoundList = []; loadPaper();
   N && N.setPtype(ptype);
   S.fmt = LS.get('fmt' + ptype, 0);
   if (ptype === 1 && N && !J(N.perms(), []).find(p => p.id === 'bt').ok) N.askPerm('bt');
   renderFormats(); renderPrint(); renderPrinter(); layout(); refreshFrame(true); renderThumbs(); renderHero();
 });
 $('#prnBody').addEventListener('click', e => {
+  const pk = e.target.closest('[data-pack]'); if (pk) { paper.pack = +pk.dataset.pack; if (paper.left != null) paper.left = Math.min(paper.left, paper.pack); return savePaper(); }
+  const pl = e.target.closest('[data-pl]'); if (pl) { paper.left = Math.max(0, Math.min(paper.pack, (paper.left == null ? paper.pack : paper.left) + +pl.dataset.pl)); return savePaper(); }
+  if (e.target.closest('[data-a=refill]')) return paperRefill();
   const bt = e.target.closest('[data-bt]'); if (bt) return N && N.connectBt(bt.dataset.bt);
   const w = e.target.closest('[data-w]'); if (w) { const x = wifiFound[+w.dataset.w]; return N && N.connectHost(x.host, x.port); }
   const a = e.target.closest('[data-a]'); if (!a || !N) return;
@@ -749,7 +804,7 @@ $('#prnBody').addEventListener('click', e => {
 window.onConn = o => {
   const was = conn.open;
   conn = Object.assign({}, o, {wait: null});
-  ptype = o.type;
+  if (o.type !== ptype) { ptype = o.type; loadPaper(); }
   if (!o.open) printerRows = null;
   renderPrinter(); renderHero();
   if (o.open && !was) $('#bubble').textContent = (ptype === 1 ? 'Pearl' : 'Photo Printer') + ' ist verbunden.';
@@ -868,6 +923,7 @@ const INTRO = [
   {art: 'feedback', t: 'Feedback & Updates', p: 'Unten in der Leiste: Bild, Drucker, Feedback und Einstellungen. Neue Versionen findet BildWerk bei jedem Öffnen selbst.'}
 ];
 const NEWS = [
+  {v: '1.16', art: 'print', t: 'Papier-Zähler', p: 'Nach dem Einlegen „Neu eingelegt“ antippen – BildWerk zählt jeden Druck herunter, warnt vor dem letzten Blatt und fragt, wenn eine Kopie mehr gedruckt werden soll als Papier da ist. Paketgröße unter „Drucker“, beim Pearl 10 Blatt. Der Pearl druckt jetzt bis zu 10 Kopien auf einmal.'},
   {v: '1.15', art: 'frames', t: 'Collagen', p: 'Unter „Aufteilung“: Hälften, 4, 6, 8 oder 9 Felder, Kästchen mit Rechteck und mehr. Jedes Feld bekommt sein eigenes Foto und lässt sich verschieben, zoomen und beschriften.'},
   {v: '1.15', art: 'crop', t: 'Hintergrundbild', p: 'Dein Hauptfoto wird bei Collagen zum Hintergrund – es scheint in leeren Feldern durch. Mit Fuge „Durchsichtig“ liegt die Aufteilung als Gitter über einem einzigen Bild.'},
   {v: '1.14', art: 'text', t: 'Schriftgröße', p: 'Direkt unter dem Textfeld: A− und A+ oder den Regler ziehen – für eigene Texte und jetzt auch für den Rahmentext (50 bis 250 %).'},
@@ -1056,7 +1112,7 @@ window.onResume = () => {
 window.addEventListener('resize', () => { if (view === 'bild') layout(); requestAnimationFrame(fitEditor); });
 
 /* ---------- Start ---------- */
-renderColOpts(); renderTools(); renderFormats(); renderCats(); renderCap(); renderLayers(); renderPrint(); renderHero('');
+renderColOpts(); renderTools(); renderFormats(); renderPaper(); renderCats(); renderCap(); renderLayers(); renderPrint(); renderHero('');
 requestAnimationFrame(() => { layout(); refreshFrame(true); renderThumbs(); });
 document.fonts && document.fonts.ready.then(() => renderLayers());
 (() => {

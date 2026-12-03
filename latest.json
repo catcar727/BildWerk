@@ -1,11 +1,11 @@
 {
   "app": "BildWerk",
   "package": "de.hitzler.bildwerk",
-  "version": "1.15",
-  "versionCode": 16,
-  "url": "https://raw.githubusercontent.com/catcar727/BildWerk/main/apk/bildwerk-1.15-release.apk",
-  "size": 2118979,
-  "sha256": "b086c04f7f036f327c0edf9bf816694e38df939f40199b5c1012c0fb7d08bc98",
+  "version": "1.16",
+  "versionCode": 17,
+  "url": "https://raw.githubusercontent.com/catcar727/BildWerk/main/apk/bildwerk-1.16-release.apk",
+  "size": 2123075,
+  "sha256": "6725affffafa4e556f20f1899713e4b6310d51d7cca5448690eb8d6d6e577522",
   "date": "2026-12-03",
-  "notes": "Neu: Collagen unter „Aufteilung“ – Hälften, 4, 6, 8 oder 9 Felder, Kästchen mit Rechteck und mehr. Jedes Feld mit eigenem Foto (verschieben, zoomen, beschriften), das Hauptfoto wird zum Hintergrundbild. Fuge in Breite und Farbe wählbar oder durchsichtig."
+  "notes": "Neu: Papier-Zähler – nach dem Einlegen „Neu eingelegt“ antippen, jeder Druck zählt herunter, Warnung beim letzten Blatt und wenn mehr Kopien als Papier gewählt sind. Meldet der Drucker „Papier leer“, steht der Zähler auf 0. Pearl jetzt bis 10 Kopien."
 }

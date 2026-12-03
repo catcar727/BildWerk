@@ -88,7 +88,7 @@ public class MainActivity extends Activity {
     final ExecutorService poll = Executors.newSingleThreadExecutor();
     final Object drawLock = new Object();
     SharedPreferences prefs;
-    String version = "1.15";
+    String version = "1.16";
     long versionCode = 10;
 
     // Foto
@@ -111,6 +111,7 @@ public class MainActivity extends Activity {
     PrinterLink link;
     int ptype;
     volatile boolean busy;
+    volatile int lastCode, printedPages = -1;   // für den Papier-Zähler
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override protected void onCreate(Bundle b) {
@@ -943,6 +944,7 @@ public class MainActivity extends Activity {
         try {
             JSONObject o = new JSONObject();
             o.put("t", msg); o.put("f", ok ? 1 : 0); o.put("busy", false); o.put("done", true); o.put("ok", ok);
+            o.put("code", lastCode); o.put("printed", printedPages);
             call("onPrint", o);
         } catch (Exception ignored) { }
         pushConn();
@@ -952,9 +954,10 @@ public class MainActivity extends Activity {
         if (photo == null && Bild.PICS.isEmpty()) { toast("Bitte zuerst ein Foto wählen"); return; }
         if (busy) return;
         busy = true;
+        lastCode = 0; printedPages = -1;
         final int[] f = format(fmt);
         final boolean pearl = ptype == 1;
-        final int n = Math.max(1, Math.min(pearl ? 9 : 20, copies));
+        final int n = Math.max(1, Math.min(pearl ? 10 : 20, copies));
         progress("Bild wird vorbereitet …", -1);
         net.execute(() -> {
             try {
@@ -986,6 +989,7 @@ public class MainActivity extends Activity {
                 JSONObject a = link.call("print_job", params, 8000);
                 int code = PrinterLink.errorCode(a);
                 Object jid = find(a.opt("result"), "job_id");
+                lastCode = code;
                 if (code != 0 || jid == null) throw new Exception(code != 0 ? Texte.fehler(code) : "Drucker hat keinen Auftrag angelegt");
                 int jobId = ((Number) jid).intValue();
                 prefs.edit().putInt("lastJob", jobId).apply();
@@ -1009,7 +1013,7 @@ public class MainActivity extends Activity {
         Object jid = find(a.opt("result"), "job-id");
         if (jid == null) jid = find(a.opt("result"), "job_id");
         if (code != 0 || !(jid instanceof Number) || ((Number) jid).intValue() == 0)
-            throw new Exception(code != 0 ? Texte.fehler(code) : "Drucker hat keinen Auftrag angelegt");
+            { lastCode = code; throw new Exception(code != 0 ? Texte.fehler(code) : "Drucker hat keinen Auftrag angelegt"); }
         int jobId = ((Number) jid).intValue();
         prefs.edit().putInt("lastJob", jobId).apply();
         link.sendFile(jobId, jpg, (d, t) -> progress("Bild wird per Bluetooth gesendet … " + (d * 100 / t) + " %", d / (float) t * 0.6f));
@@ -1022,13 +1026,14 @@ public class MainActivity extends Activity {
                 p.put("job-id", jobId);
                 JSONObject r = link.call("get-job-info", p, 6000);
                 int ec = PrinterLink.errorCode(r);
-                if (ec != 0) { finishPrint("Problem: " + Texte.fehler(ec) + " – beheben, dann unter „Drucker“ → „Weiterdrucken“.", false); return; }
+                if (ec != 0) { lastCode = ec; finishPrint("Problem: " + Texte.fehler(ec) + " – beheben, dann unter „Drucker“ → „Weiterdrucken“.", false); return; }
                 Object st = find(r.opt("result"), "job-state");
                 if (st instanceof Number) {
                     int sv = ((Number) st).intValue();
                     if (sv != last) { last = sv; log("Auftrag " + jobId + ": job-state " + sv); }
                     Object done = find(r.opt("result"), "printing-page-number");
                     if (done == null) done = find(r.opt("result"), "prt-copies");
+                    if (done instanceof Number) printedPages = ((Number) done).intValue();
                     String extra = (done instanceof Number && n > 1) ? "  (" + done + " von " + n + ")" : "";
                     progress(Texte.pearlAuftrag(sv) + extra, sv == 9 ? 1f : sv == 5 ? 0.8f : 0.65f);
                     if (sv >= 7) { finishPrint(Texte.pearlAuftrag(sv), sv == 9); return; }
@@ -1050,6 +1055,7 @@ public class MainActivity extends Activity {
                 Object st = find(a.opt("result"), "job_state");
                 Object er = find(a.opt("result"), "error");
                 if (er instanceof Number && ((Number) er).intValue() != 0) {
+                    lastCode = ((Number) er).intValue();
                     finishPrint("Problem: " + Texte.fehler(((Number) er).intValue()) + " – beheben, dann unter „Drucker“ → „Weiterdrucken“.", false);
                     return;
                 }
