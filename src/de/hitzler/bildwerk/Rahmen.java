@@ -52,7 +52,7 @@ final class Rahmen {
             new Rahmen(SCHWARZGOLD, "Schwarz & Gold", "Elegant"),
             new Rahmen(PASSEPARTOUT, "Passepartout", "Elegant"),
             new Rahmen(AQUARELL, "Aquarell", "Elegant"),
-            new Rahmen(OHNE, "Randlos", "Klassisch"),
+            new Rahmen(OHNE, "Ohne Rahmen", "Klassisch"),
             new Rahmen(WEISS, "Weißer Rand", "Klassisch"),
             new Rahmen(GALERIE, "Galerie", "Klassisch"),
             new Rahmen(SCHWARZ, "Schwarz", "Klassisch"),

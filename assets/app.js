@@ -3,7 +3,7 @@
 const N = window.N || null;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const VER = N ? N.version() : '1.9';
+const VER = N ? N.version() : '1.10';
 const VCODE = N ? +N.versionCode() : 10;
 const UPD_REPO = 'catcar727/BildWerk';
 const LS = {
@@ -311,7 +311,9 @@ function thumbUrl(f) {
 }
 function renderThumbs(scrollStart) {
   const cat = CATS[S.cat];
-  const list = FRAMES.filter(f => S.cat === 0 || f.c === cat);
+  // „Ohne Rahmen“ steht in jeder Kategorie ganz vorn
+  const none = FRAMES.find(f => f.k === 0);
+  const list = (none ? [none] : []).concat(FRAMES.filter(f => f.k !== 0 && (S.cat === 0 || f.c === cat)));
   $('#thumbs').innerHTML = list.map(f => `<button class="th ${f.k === S.kind ? 'on' : ''}" data-k="${f.k}"><div class="im"><img loading="lazy" src="${thumbUrl(f)}" alt=""></div><span>${esc(f.n)}</span></button>`).join('');
   if (scrollStart) $('#thumbs').scrollLeft = 0;
   else { const on = $('#thumbs .th.on'); if (on) $('#thumbs').scrollLeft = Math.max(0, on.offsetLeft - 40); }
@@ -664,7 +666,7 @@ const ART = {
 const INTRO = [
   {art: 'logo', t: 'Willkommen bei BildWerk', p: 'Deine Fotos auf dem Liene Photo Printer (WLAN) und dem Pearl N200 Pro (Bluetooth) – mit Rahmen, Texten und dem Wetter vom Aufnahmetag.'},
   {art: 'print', t: 'Foto wählen, drucken', p: 'Oben tippst du auf das Bild und wählst ein Foto. Unten „Drucken“ – BildWerk verbindet sich bei Bedarf selbst mit dem zuletzt genutzten Drucker.'},
-  {art: 'frames', t: '62 Rahmen', p: 'Elegant, klassisch, Polaroid, Urlaub, Anlässe, Jahreszeiten, Wetter und Lustiges. Die Vorschau zeigt jeden Rahmen gleich mit deinem Foto.'},
+  {art: 'frames', t: '62 Rahmen – oder keiner', p: 'Ganz vorn steht „Ohne Rahmen“ für randlose Fotos. Dazu: elegant, klassisch, Polaroid, Urlaub, Anlässe, Jahreszeiten, Wetter und Lustiges. Die Vorschau zeigt jeden Rahmen gleich mit deinem Foto.'},
   {art: 'crop', t: 'Passt automatisch', p: 'BildWerk sucht Gesichter und setzt den Ausschnitt. Mit einem Finger verschiebst du, mit zwei Fingern zoomst du. „Ganzes Bild“ zeigt das Foto ohne Beschnitt.'},
   {art: 'text', t: 'Texte in 13 Schriften', p: 'Den Rahmentext änderst du direkt. Eigene Texte setzt du frei ins Bild – mit Farbe, Schatten, Kontur oder Banner.'},
   {art: 'weather', t: 'Wetter zur Aufnahme', p: 'Wetter-Rahmen zeigen Temperatur, Himmel und Ort vom Moment der Aufnahme. Fehlt der Ort im Foto, wählst du ihn einfach aus.'},
@@ -673,6 +675,7 @@ const INTRO = [
   {art: 'feedback', t: 'Feedback & Updates', p: 'Unten in der Leiste: Bild, Drucker, Feedback und Einstellungen. Neue Versionen findet BildWerk bei jedem Öffnen selbst.'}
 ];
 const NEWS = [
+  {v: '1.10', art: 'frames', t: 'Ohne Rahmen drucken', p: '„Ohne Rahmen“ steht jetzt in jeder Rahmen-Kategorie ganz vorn – ein Tipp, und das Foto wird randlos über das ganze Papier gedruckt.'},
   {v: '1.9', art: 'nav', t: 'Neuer Aufbau', p: 'BildWerk sieht jetzt aus wie FunkStille, WetterWerk und MuskelWerk: reines Schwarz, feine Linien, unten Bild, Drucker, Feedback und Einstellungen.'},
   {v: '1.9', art: 'polli', t: 'Polli ist da', p: 'Dein neuer Begleiter zeigt, ob der Drucker verbunden ist, druckt sichtbar mit und hat Tipps parat.'},
   {v: '1.9', art: 'crop', t: 'Flüssigere Vorschau', p: 'Verschieben und Zoomen laufen jetzt direkt in der Vorschau, Texte ziehst und vergrößerst du mit den Fingern.'},

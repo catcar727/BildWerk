@@ -1,11 +1,11 @@
 {
   "app": "BildWerk",
   "package": "de.hitzler.bildwerk",
-  "version": "1.9",
-  "versionCode": 10,
-  "url": "https://raw.githubusercontent.com/catcar727/BildWerk/main/apk/bildwerk-1.9-release.apk",
+  "version": "1.10",
+  "versionCode": 11,
+  "url": "https://raw.githubusercontent.com/catcar727/BildWerk/main/apk/bildwerk-1.10-release.apk",
   "size": 580296,
-  "sha256": "3e78cacc048771a973c4220ce44cb9dbae48f8df7db9ba22d3a5ce03b9f99d21",
+  "sha256": "0ec9f9784848f1f733fd49ffc99ac45d6328eeed2cb9634638aee07b567ef00c",
   "date": "2026-12-03",
-  "notes": "Neuer Aufbau wie FunkStille und WetterWerk: reines Schwarz, feine Linien, unten Bild · Drucker · Feedback · Einstellungen. Polli als Begleiter, flüssigere Vorschau mit Gesten, Feedback mit Vorauswahl, Updates mit Prüfsumme."
+  "notes": "Neu: „Ohne Rahmen“ steht in jeder Rahmen-Kategorie ganz vorn – Fotos randlos über das ganze Papier drucken."
 }
