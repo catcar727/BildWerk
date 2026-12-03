@@ -1,6 +1,1 @@
-{
-  "version": "1.8",
-  "apk": "bildwerk-1.8-release.apk",
-  "size": 686514,
-  "notes": "• Alle Berechtigungen gesammelt auf einen Blick – mit „Alle erlauben“\n• Updates kommen jetzt zuverlässig über GitHub\n• Update-Fenster mittig im BildWerk-Design\n• 62 Rahmen inkl. „Elegant“, Text-Editor, Wetter, Teilen, Pearl & Fotodrucker"
-}
+{"version":"1.9","apk":"https://raw.githubusercontent.com/catcar727/BildWerk/main/apk/bildwerk-1.9-release.apk","size":580296,"notes":"Neuer Aufbau wie FunkStille und WetterWerk: reines Schwarz, feine Linien, unten Bild · Drucker · Feedback · Einstellungen. Polli als Begleiter, flüssigere Vorschau mit Gesten, Feedback mit Vorauswahl, Updates mit Prüfsumme. (Ab 1.9 sucht BildWerk Updates über latest.json im Hauptordner.)"}

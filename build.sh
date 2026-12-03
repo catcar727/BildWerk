@@ -9,7 +9,7 @@ rm -rf out && mkdir -p out/gen out/classes out/dex
 $BT/aapt2 compile --dir res -o out/res.zip
 $BT/aapt2 link -o out/base.apk -I $AJ --manifest AndroidManifest.xml --java out/gen -A assets \
   --min-sdk-version 29 --target-sdk-version 37 --auto-add-overlay out/res.zip
-javac -nowarn -Xlint:-options -source 17 -target 17 -XDstringConcat=inline -cp $AJ -d out/classes \
+javac -encoding UTF-8 -nowarn -Xlint:-options -source 17 -target 17 -XDstringConcat=inline -cp $AJ -d out/classes \
   $(find src out/gen -name '*.java')
 $BT/d8 --release --min-api 29 --lib $AJ --output out/dex $(find out/classes -name '*.class')
 cp out/base.apk out/unsigned.apk

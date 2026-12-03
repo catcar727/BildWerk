@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>BildWerk</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<!-- Start: Polaroid zeichnet sich, Sonne geht auf -->
+<div id="splash">
+  <svg class="splash-logo" viewBox="0 0 120 120" aria-hidden="true">
+    <rect class="r" pathLength="100" x="22" y="14" width="76" height="92" rx="7"/>
+    <rect class="r r2" pathLength="100" x="31" y="23" width="58" height="57" rx="2"/>
+    <path class="r r3" pathLength="100" d="M34 74l16-16 10 9 10-10 16 17"/>
+    <circle class="d" cx="77" cy="36" r="5.5"/>
+  </svg>
+  <div class="splash-name">BildWerk<sup class="vlabel"></sup></div>
+</div>
+
+<header id="top">
+  <div class="brand">BildWerk<sup class="vlabel"></sup></div>
+  <button class="ring-btn" id="prnBtn" aria-label="Drucker"><svg viewBox="0 0 24 24"><path d="M7 9V4h10v5"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M8 14h8v6H8z"/></svg><i class="cdot"></i></button>
+</header>
+
+<main>
+  <!-- ===== BILD ===== -->
+  <section id="v-bild" class="view active">
+    <div class="hero">
+      <svg id="polli" viewBox="0 0 120 120" aria-label="Polli">
+        <g class="body">
+          <rect class="frame" x="22" y="14" width="76" height="92" rx="7"/>
+          <rect class="win" x="31" y="23" width="58" height="57" rx="2"/>
+          <circle class="sun" cx="78" cy="33" r="4"/>
+          <ellipse class="eye" cx="49" cy="50" rx="3.6" ry="4.6"/><ellipse class="eye" cx="71" cy="50" rx="3.6" ry="4.6"/>
+          <path class="happy" d="M44 52q5-7 10 0M66 52q5-7 10 0"/>
+          <path class="lid" d="M45 51h8M67 51h8"/>
+          <path class="mouth" id="mouth" d="M52 63q8 6 16 0"/>
+          <path class="paper" d="M40 92h40"/>
+          <text class="zz" x="94" y="16">z</text>
+        </g>
+      </svg>
+      <div><div class="say-t" id="sayT">—</div><div class="say-s" id="sayS"></div></div>
+    </div>
+    <div id="bubble"></div>
+
+    <div id="stage">
+      <div id="paper">
+        <img id="lBack" alt="">
+        <div id="win"><img id="soft" alt=""><img id="photo" alt=""></div>
+        <img id="lFront" alt="">
+        <div id="layers"></div>
+        <div id="empty"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 16l5-5 4 4 3-3 6 6"/><circle cx="16" cy="9" r="1.6"/></svg><span>Foto wählen</span></div>
+        <div id="loadingPh" hidden>Foto wird geladen …</div>
+      </div>
+    </div>
+    <div class="chips tools" id="tools">
+      <button class="chip" data-t="pick">Foto wählen</button>
+      <button class="chip" data-t="orient">Hochformat</button>
+      <button class="chip" data-t="fit">Füllen</button>
+      <button class="chip" data-t="auto">Automatisch</button>
+    </div>
+    <div class="hint" id="hint">Ziehen verschiebt das Foto, zwei Finger zoomen. Texte direkt antippen oder verschieben.</div>
+
+    <div class="sec"><h2>Papier <span class="muted" id="paperNote"></span></h2><div class="chips" id="formats"></div></div>
+
+    <div class="sec"><h2>Rahmen <span class="muted" id="frameName"></span></h2>
+      <div class="chips row" id="cats"></div>
+      <div class="thumbs" id="thumbs"></div>
+    </div>
+
+    <div class="sec" id="capSec"><h2>Rahmentext</h2>
+      <div class="capline"><input id="cap" type="text" placeholder="Text im Rahmen" autocomplete="off"><button class="btn" id="capStyle">Stil</button></div>
+      <button class="wline" id="wline" hidden></button>
+    </div>
+
+    <div class="sec"><h2>Eigene Texte <span class="muted" id="layerCount"></span></h2>
+      <div id="layerList"></div>
+      <button class="btn" id="addText">Text hinzufügen</button>
+    </div>
+
+    <div class="sec"><h2>Ausgabe</h2>
+      <div class="set"><div class="l">Anzahl<small id="copiesNote">Kopien pro Druck</small></div>
+        <div class="step"><button id="cMinus" aria-label="Weniger">−</button><b id="copies">1</b><button id="cPlus" aria-label="Mehr">+</button></div></div>
+      <button class="btn solid wide" id="printBtn">Drucken</button>
+      <div class="upd-bar" id="prBar" hidden><i id="prFill"></i></div>
+      <div class="prstate" id="prState"></div>
+      <div class="pair"><button class="btn" id="shareBtn">Teilen</button><button class="btn" id="saveBtn">In Galerie speichern</button></div>
+    </div>
+  </section>
+
+  <!-- ===== DRUCKER ===== -->
+  <section id="v-prn" class="view">
+    <div class="page-t">Drucker</div>
+    <div class="chips" id="ptypes">
+      <button class="chip" data-p="0">Photo Printer · WLAN</button>
+      <button class="chip" data-p="1">Pearl N200 Pro · Bluetooth</button>
+    </div>
+    <div class="conn"><i id="connDot"></i><div><div id="connT">Nicht verbunden</div><small id="connS"></small></div></div>
+    <div id="prnBody"></div>
+  </section>
+
+  <!-- ===== EINSTELLUNGEN ===== -->
+  <section id="v-set" class="view">
+    <div class="page-t">Einstellungen</div>
+    <div id="settings"></div>
+  </section>
+</main>
+
+<div id="sheet" class="sheet" hidden><div class="sheet-in"><div class="sheet-h"><b id="sheetTitle"></b><button class="ring-btn small" id="sheetClose" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div><div id="sheetBody"></div></div></div>
+
+<!-- Text-Editor -->
+<div id="ed" class="sheet" hidden><div class="sheet-in">
+  <div class="sheet-h"><b id="edTitle">Text</b><button class="ring-btn small" id="edClose" aria-label="Fertig"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></button></div>
+  <textarea id="edText" rows="2" placeholder="Dein Text"></textarea>
+  <div class="fb-l">Schrift</div><div class="chips" id="edFonts"></div>
+  <div class="fb-l">Farbe</div><div class="dots" id="edColors"></div>
+  <div id="edMore">
+    <div class="fb-l">Effekt</div><div class="chips" id="edFx"></div>
+    <div class="fb-l">Größe <span class="muted" id="edSizeV"></span></div><input type="range" id="edSize" min="3" max="45" step="0.5">
+    <div class="fb-l">Drehung <span class="muted" id="edRotV"></span></div><input type="range" id="edRot" min="-45" max="45" step="1">
+  </div>
+  <div class="pair"><button class="btn" id="edDel">Löschen</button><button class="btn solid" id="edDone">Fertig</button></div>
+</div></div>
+
+<div id="toast"></div>
+
+<div id="upd" class="sheet" hidden><div class="sheet-in">
+  <div class="sheet-h"><b id="updTitle">Update verfügbar</b><button class="ring-btn small" id="updClose" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div>
+  <div class="muted" id="updSub" style="font-size:12.5px"></div>
+  <div id="updNotes" class="upd-notes"></div>
+  <div class="upd-bar" id="updBar" hidden><i id="updFill"></i></div>
+  <div class="muted" id="updState" style="font-size:12.5px;margin-top:8px"></div>
+  <button class="btn solid wide" id="updGo">Jetzt installieren</button>
+  <div class="upd-relaunch" id="updRelaunch" hidden>
+    <div><b>Danach automatisch neu starten?</b><small>Dafür einmalig „Über anderen Apps einblenden“ erlauben. Sonst erscheint nach dem Update eine Meldung zum Öffnen.</small></div>
+    <button class="btn" id="relaunchAllow">Erlauben</button>
+  </div>
+</div></div>
+
+<!-- Neuigkeiten / Einführung: Vollbild beim Öffnen -->
+<div id="news" class="overlay" hidden>
+  <div class="news-in">
+    <div class="news-top"><span class="muted" id="newsKicker">Willkommen</span><button class="ring-btn small" id="newsClose" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div>
+    <div class="news-track" id="newsTrack"></div>
+    <div class="news-bottom"><div class="news-dots" id="newsDots"></div><button class="btn solid" id="newsNext">Weiter</button></div>
+  </div>
+</div>
+
+<!-- Feedback -->
+<div id="fb" class="sheet" hidden><div class="sheet-in">
+  <div class="sheet-h"><b>Feedback</b><button class="ring-btn small" id="fbClose" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div>
+  <div class="fb-l">Worum geht es?</div>
+  <div class="chips" id="fbType"></div>
+  <div class="fb-l">Welcher Bereich?</div>
+  <div class="chips" id="fbArea"></div>
+  <div class="fb-l">Wie gefällt dir BildWerk?</div>
+  <div class="rate" id="fbRate"></div>
+  <div class="fb-l">Schnellauswahl</div>
+  <div class="chips" id="fbQuick"></div>
+  <div class="fb-l">Deine Nachricht <span class="muted">(optional)</span></div>
+  <textarea id="fbText" rows="3" placeholder="Was ist dir aufgefallen?"></textarea>
+  <label class="set fb-dev"><div class="l">Geräteinfos anhängen<small id="fbDevInfo">App-Version, Android-Version, Gerät</small></div><span class="sw"><input type="checkbox" id="fbDev" checked><span></span></span></label>
+  <button class="btn solid wide" id="fbSend">Per Messenger teilen</button>
+</div></div>
+
+<nav id="nav">
+  <button data-v="bild" class="on">Bild</button>
+  <button data-v="prn">Drucker</button>
+  <button data-v="fb">Feedback</button>
+  <button data-v="set">Einstellungen</button>
+</nav>
+
+<script src="app.js"></script>
+</body>
+</html>

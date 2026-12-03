@@ -22,12 +22,16 @@ public class UpdateReceiver extends BroadcastReceiver {
         String v = "";
         try { v = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName; } catch (Exception ignored) { }
         Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        // Mit „Über anderen Apps einblenden“ darf BildWerk sich direkt selbst öffnen
+        if (android.provider.Settings.canDrawOverlays(c)) {
+            try { c.startActivity(open); return; } catch (Exception ignored) { }
+        }
         PendingIntent pi = PendingIntent.getActivity(c, 1, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification n = new Notification.Builder(c, CH)
                 .setSmallIcon(android.R.drawable.stat_sys_download_done)
                 .setContentTitle("BildWerk " + v + " ist installiert")
                 .setContentText("Tippe hier, um BildWerk jetzt zu öffnen.")
-                .setColor(Ui.GOLD)
+                .setColor(0xFFE8B04B)
                 .setContentIntent(pi)
                 .setAutoCancel(true)
                 .addAction(new Notification.Action.Builder(null, "Jetzt öffnen", pi).build())
