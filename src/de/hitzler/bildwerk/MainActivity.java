@@ -120,6 +120,8 @@ public class MainActivity extends Activity {
     EditText captionField;
     final List<View> thumbs = new ArrayList<>();
     boolean captionEdited;
+    LinearLayout layerList;
+    TextView capStyleBtn;
     ProgressBar printBar;
     LinearLayout progressCard;
 
@@ -127,6 +129,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         Ui.init(this);
         Rahmen.init(this);
+        Schriften.init(this);
         prefs = getSharedPreferences("bildwerk", MODE_PRIVATE);
         try {
             android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
@@ -363,6 +366,10 @@ public class MainActivity extends Activity {
             crop.text = prefs.getString("rahmenText", crop.rahmen.defaultText());
         }
         crop.onChanged = this::refreshThumbs;
+        crop.capFont = prefs.getInt("capFont", -1);
+        crop.capColor = prefs.getInt("capColor", 0);
+        crop.onLayerTap = t -> editText(t, false);
+        crop.onCaptionTap = this::editCaption;
         crop.onEmptyTap = this::pickPhoto;
         FrameLayout cf = new FrameLayout(this);
         cf.addView(crop, new FrameLayout.LayoutParams(-1, -2));
@@ -442,8 +449,34 @@ public class MainActivity extends Activity {
                 refreshThumbs();
             }
         });
-        cr0.addView(captionField, Ui.lpm(this, -1, -2, 0, 12, 0, 0));
+        LinearLayout capRow = row();
+        capRow.addView(captionField, new LinearLayout.LayoutParams(0, -2, 1));
+        capStyleBtn = Ui.button(this, "Aa", false);
+        capStyleBtn.setTypeface(Schriften.get(5));
+        capStyleBtn.setOnClickListener(v -> editCaption());
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(dp(64), -2);
+        clp.leftMargin = dp(8);
+        capRow.addView(capStyleBtn, clp);
+        cr0.addView(capRow, Ui.lpm(this, -1, -2, 0, 12, 0, 0));
         buildThumbs();
+
+        // Texte aufs Bild
+        LinearLayout ctx = section(p, "Texte aufs Bild");
+        ctx.addView(Ui.text(this, "Antippen zum Bearbeiten, ziehen zum Verschieben, zwei Finger für die Größe.", 12, Ui.MUTED, Ui.REG));
+        layerList = new LinearLayout(this);
+        layerList.setOrientation(LinearLayout.VERTICAL);
+        ctx.addView(layerList);
+        TextView addTxt = Ui.button(this, "+  Text hinzufügen", true);
+        addTxt.setOnClickListener(v -> {
+            if (photo == null) { toast("Bitte zuerst ein Foto wählen"); return; }
+            TextEbene t = new TextEbene();
+            t.y = crop.layers.isEmpty() ? 0.16f : Math.min(0.85f, 0.16f + 0.14f * crop.layers.size());
+            crop.layers.add(t);
+            crop.invalidate();
+            refreshLayers();
+            editText(t, true);
+        });
+        ctx.addView(addTxt, Ui.lpm(this, -1, -2, 0, 12, 0, 0));
 
         // Format
         LinearLayout c1 = section(p, "Papier");
@@ -592,7 +625,8 @@ public class MainActivity extends Activity {
                     android.graphics.RectF pap = new android.graphics.RectF((W - pw) / 2, (H - ph) / 2, (W + pw) / 2, (H + ph) / 2);
                     String txt = r == crop.rahmen ? crop.text : r.defaultText();
                     float zf = r == crop.rahmen ? crop.zoom : 1f, xf = r == crop.rahmen ? crop.cx : 0.5f, yf = r == crop.rahmen ? crop.cy : 0.5f;
-                    CropView.compose(c, pap, thumbBmp, r, txt, xf, yf, zf, crop.fit);
+                    if (r == crop.rahmen) CropView.compose(c, pap, thumbBmp, r, txt, xf, yf, zf, crop.fit, crop.capFont, crop.capColor, null);
+                    else CropView.compose(c, pap, thumbBmp, r, txt, xf, yf, zf, crop.fit);
                 }
             };
             col.addView(t, new LinearLayout.LayoutParams(dp(74), dp(92)));
@@ -622,8 +656,170 @@ public class MainActivity extends Activity {
         refreshThumbs();
     }
 
+    void refreshLayers() {
+        if (layerList == null) return;
+        layerList.removeAllViews();
+        for (TextEbene t : crop.layers) {
+            TextView b = Ui.button(this, (t.text.isEmpty() ? "(leer)" : t.text.replace('\n', ' ')), false);
+            b.setTypeface(Schriften.get(t.font));
+            b.setSingleLine(true);
+            b.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            b.setOnClickListener(v -> editText(t, false));
+            layerList.addView(b, Ui.lpm(this, -1, -2, 0, 10, 0, 0));
+        }
+    }
+
+    /** Editor-Blatt für eine Textebene bzw. den Rahmentext. */
+    void editText(TextEbene t, boolean isNew) { openEditor(t, isNew); }
+
+    void editCaption() {
+        if (!crop.rahmen.hasText()) { toast("Dieser Rahmen hat keinen Text – wähle z. B. Polaroid oder Postkarte"); return; }
+        openEditor(null, false);
+    }
+
+    void openEditor(TextEbene t, boolean isNew) {
+        final boolean cap = t == null;
+        Dialog d = sheet();
+        LinearLayout b = sheetBox();
+        b.addView(Ui.text(this, cap ? "Rahmentext gestalten" : "Text gestalten", 17, Ui.TEXT, Ui.SEMI));
+        EditText et = Ui.input(this, "Text", true);
+        et.setMinLines(2);
+        et.setText(cap ? crop.text : t.text);
+        et.setSelection(et.getText().length());
+        et.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence q, int a1, int b1, int c1) { }
+            public void onTextChanged(CharSequence q, int a1, int b1, int c1) { }
+            public void afterTextChanged(android.text.Editable e) {
+                if (cap) { captionField.setText(e.toString()); } else { t.text = e.toString(); refreshLayers(); }
+                crop.invalidate();
+            }
+        });
+        b.addView(et, Ui.lpm(this, -1, -2, 0, 12, 0, 0));
+
+        // Schriften
+        b.addView(Ui.text(this, "Schrift", 13, Ui.GOLD, Ui.SEMI), Ui.lpm(this, -1, -2, 0, 14, 0, 6));
+        LinearLayout fr = row();
+        final TextView[] fchips = new TextView[Schriften.NAMEN.length];
+        final int cur = cap ? (crop.capFont >= 0 ? crop.capFont : crop.rahmen.defaultFont()) : t.font;
+        for (int i = 0; i < fchips.length; i++) {
+            final int idx = i;
+            TextView c = Ui.chip(this, Schriften.NAMEN[i]);
+            c.setTypeface(Schriften.get(i));
+            c.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16);
+            c.setOnClickListener(v -> {
+                for (int k = 0; k < fchips.length; k++) Ui.setChip(this, fchips[k], k == idx);
+                if (cap) { crop.capFont = idx; prefs.edit().putInt("capFont", idx).apply(); } else { t.font = idx; refreshLayers(); }
+                crop.invalidate(); refreshThumbs();
+            });
+            Ui.setChip(this, c, i == cur);
+            fchips[i] = c;
+            fr.addView(c, Ui.lpm(this, -2, -2, 0, 0, 6, 0));
+        }
+        android.widget.HorizontalScrollView fs = new android.widget.HorizontalScrollView(this);
+        fs.setHorizontalScrollBarEnabled(false);
+        fs.addView(fr);
+        b.addView(fs);
+
+        // Farben
+        b.addView(Ui.text(this, "Farbe", 13, Ui.GOLD, Ui.SEMI), Ui.lpm(this, -1, -2, 0, 14, 0, 6));
+        LinearLayout cr = row();
+        final java.util.List<View> sw = new java.util.ArrayList<>();
+        int curCol = cap ? crop.capColor : t.color;
+        if (cap) {
+            TextView std = Ui.chip(this, "Standard");
+            Ui.setChip(this, std, curCol == 0);
+            std.setOnClickListener(v -> { crop.capColor = 0; prefs.edit().putInt("capColor", 0).apply(); for (View x : sw) x.setScaleX(1f); for (View x : sw) x.setScaleY(1f); Ui.setChip(this, std, true); crop.invalidate(); refreshThumbs(); });
+            cr.addView(std, Ui.lpm(this, -2, -2, 0, 0, 8, 0));
+            sw.add(null);
+        }
+        for (int col : Schriften.FARBEN) {
+            View v = new View(this);
+            v.setBackground(Ui.round(col, dp(16), 0x66FFFFFF, dp(1)));
+            boolean on = col == curCol;
+            v.setScaleX(on ? 1.25f : 1f); v.setScaleY(on ? 1.25f : 1f);
+            v.setOnClickListener(x -> {
+                for (View o : sw) if (o != null) { o.setScaleX(1f); o.setScaleY(1f); }
+                v.setScaleX(1.25f); v.setScaleY(1.25f);
+                if (cap) {
+                    crop.capColor = col; prefs.edit().putInt("capColor", col).apply();
+                    View std = cr.getChildAt(0);
+                    if (std instanceof TextView) Ui.setChip(this, (TextView) std, false);
+                } else t.color = col;
+                crop.invalidate(); refreshThumbs();
+            });
+            sw.add(v);
+            cr.addView(v, Ui.lpm(this, dp(32), dp(32), 0, 0, 10, 0));
+        }
+        sw.remove(null);
+        android.widget.HorizontalScrollView cs = new android.widget.HorizontalScrollView(this);
+        cs.setHorizontalScrollBarEnabled(false);
+        cs.setPadding(dp(4), dp(4), dp(4), dp(4));
+        cs.addView(cr);
+        b.addView(cs);
+
+        if (!cap) {
+            // Effekt
+            b.addView(Ui.text(this, "Effekt", 13, Ui.GOLD, Ui.SEMI), Ui.lpm(this, -1, -2, 0, 14, 0, 6));
+            LinearLayout er = row();
+            final TextView[] ech = new TextView[TextEbene.EFFEKTE.length];
+            for (int i = 0; i < ech.length; i++) {
+                final int idx = i;
+                ech[i] = Ui.chip(this, TextEbene.EFFEKTE[i]);
+                Ui.setChip(this, ech[i], t.effect == i);
+                ech[i].setOnClickListener(v -> { t.effect = idx; for (int k = 0; k < ech.length; k++) Ui.setChip(this, ech[k], k == idx); crop.invalidate(); });
+                er.addView(ech[i], Ui.lpm(this, -2, -2, 0, 0, 6, 0));
+            }
+            android.widget.HorizontalScrollView es = new android.widget.HorizontalScrollView(this);
+            es.setHorizontalScrollBarEnabled(false);
+            es.addView(er);
+            b.addView(es);
+            // Größe & Drehung
+            b.addView(Ui.text(this, "Größe", 13, Ui.GOLD, Ui.SEMI), Ui.lpm(this, -1, -2, 0, 14, 0, 0));
+            android.widget.SeekBar size = slider(30, 450, Math.round(t.size * 10), v -> { t.size = v / 10f; crop.invalidate(); });
+            b.addView(size);
+            b.addView(Ui.text(this, "Drehung", 13, Ui.GOLD, Ui.SEMI), Ui.lpm(this, -1, -2, 0, 10, 0, 0));
+            android.widget.SeekBar rot = slider(0, 90, Math.round(t.rot) + 45, v -> { t.rot = v - 45; crop.invalidate(); });
+            b.addView(rot);
+        }
+
+        TextView del = Ui.button(this, cap ? "Text entfernen" : "Löschen", false);
+        del.setTextColor(Ui.DANGER);
+        TextView ok = Ui.button(this, "Fertig", true);
+        del.setOnClickListener(v -> {
+            if (cap) captionField.setText("");
+            else { crop.layers.remove(t); refreshLayers(); }
+            crop.invalidate();
+            d.dismiss();
+        });
+        ok.setOnClickListener(v -> d.dismiss());
+        addPair(b, del, ok, 18);
+        showSheet(d, b);
+        Window w = d.getWindow();
+        if (w != null) w.setDimAmount(0.15f);
+        if (isNew) { et.requestFocus(); et.selectAll(); }
+    }
+
+    interface IntCb { void on(int v); }
+
+    android.widget.SeekBar slider(int min, int max, int value, IntCb cb) {
+        android.widget.SeekBar sb = new android.widget.SeekBar(this);
+        sb.setMax(max - min);
+        sb.setProgress(Math.max(0, Math.min(max - min, value - min)));
+        sb.setProgressTintList(android.content.res.ColorStateList.valueOf(Ui.GOLD));
+        sb.setThumbTintList(android.content.res.ColorStateList.valueOf(Ui.GOLD));
+        sb.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            public void onProgressChanged(android.widget.SeekBar s, int p, boolean u) { if (u) cb.on(p + min); }
+            public void onStartTrackingTouch(android.widget.SeekBar s) { }
+            public void onStopTrackingTouch(android.widget.SeekBar s) { }
+        });
+        return sb;
+    }
+
     void refreshThumbs() {
-        if (captionField != null) captionField.setVisibility(crop.rahmen.hasText() ? View.VISIBLE : View.GONE);
+        if (captionField != null) {
+            int vis = crop.rahmen.hasText() ? View.VISIBLE : View.GONE;
+            ((View) captionField.getParent()).setVisibility(vis);
+        }
         for (View v : thumbs) {
             boolean on = v.getTag() == crop.rahmen;
             v.setBackground(on ? Ui.round(0x22D4AF37, dp(12), 0xAAD4AF37, dp(1)) : null);
@@ -1549,9 +1745,10 @@ public class MainActivity extends Activity {
         String[][] feats = {
                 {"Zwei Drucker", "Liene Photo Printer über WLAN und Pearl N200 Pro über Bluetooth – einfach unter „Drucker“ wählen."},
                 {"Direkt drucken", "Ohne Liene-App, ohne Konto, ohne Werbung – BildWerk spricht selbst mit dem Drucker."},
-                {"19 Rahmen", "Klassisch, Polaroid, Urlaub (Postkarte, Strand, Berge, Reisestempel, Film) und Lustig (Konfetti, Herzen, Sterne, Geburtstag, Comic) – mit eigenem Text."},
+                {"33 Rahmen", "Klassisch, Polaroid, Urlaub, Anlässe (Geburtstag, Weihnachten, Ostern, Hochzeit, Baby, Schulstart), Jahreszeiten und Lustiges – mit eigenem Text."},
                 {"Automatisch zugeschnitten", "Das Foto passt sich jedem Rahmen an, Gesichter werden erkannt und mittig gesetzt."},
                 {"Oder selbst anpassen", "Verschieben, zoomen, „Füllen“ oder „Ganzes Bild“, Hoch- oder Querformat."},
+                {"Text-Editor", "Beliebig viele Texte aufs Bild – 13 Schriften, 12 Farben, Schatten, Kontur oder Banner, frei drehbar und verschiebbar."},
                 {"Papierformate", "Fotodrucker: 4 × 6\" und 4 × 7\" · Pearl: 2 × 3\" und 4 × 7\" – wird nach dem Verbinden erkannt."},
                 {"Kopien & Fortschritt", "Bis zu 20 Kopien, und du siehst jeden Druckschritt: Gelb, Magenta, Cyan, Schutzschicht."},
                 {"Aus der Galerie teilen", "Foto in der Galerie teilen → BildWerk wählen → drucken."},
@@ -1572,7 +1769,7 @@ public class MainActivity extends Activity {
         }
         LinearLayout nw = Ui.card(this);
         nw.addView(Ui.text(this, "Neu in Version " + version, 15, Ui.GOLD, Ui.SEMI));
-        nw.addView(Ui.text(this, "•  Neu: 19 Rahmen – Polaroid, Urlaub, Lustiges und Klassisches, mit eigenem Text\n•  Neu: Auto-Zuschnitt mit Gesichtserkennung\n•  Neu: „Ganzes Bild“ statt Füllen, wenn nichts abgeschnitten werden soll\n•  Pearl N200 Pro (Bluetooth) und Fotodrucker (WLAN)", 14, Ui.TEXT, Ui.REG), Ui.lpm(this, -1, -2, 0, 6, 0, 0));
+        nw.addView(Ui.text(this, "•  Neu: Text-Editor – Texte aufs Bild, 13 Schriften, Farben, Effekte, Drehung\n•  Neu: 14 weitere Rahmen (jetzt 33) mit Anlässen & Jahreszeiten\n•  Neu: Rahmentext in Schrift und Farbe anpassbar („Aa“)\n•  Auto-Zuschnitt, Pearl (Bluetooth) & Fotodrucker (WLAN)", 14, Ui.TEXT, Ui.REG), Ui.lpm(this, -1, -2, 0, 6, 0, 0));
         b.addView(nw, Ui.lpm(this, -1, -2, 0, 10, 0, 0));
         if (firstStart) {
             LinearLayout pc = Ui.card(this);

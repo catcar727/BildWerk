@@ -22,6 +22,14 @@ final class CropView extends View {
     boolean fit = false;           // true = ganzes Bild zeigen statt Fenster füllen
     Rahmen rahmen = Rahmen.ALLE[0];
     String text = "";
+    int capFont = -1, capColor = 0;
+    final java.util.List<TextEbene> layers = new java.util.ArrayList<>();
+    TextEbene drag;
+    boolean dragMoved;
+    float downX, downY;
+    interface LayerTap { void on(TextEbene t); }
+    LayerTap onLayerTap;
+    Runnable onCaptionTap;
     float zoom = 1f, cx = 0.5f, cy = 0.5f; // Bildmitte des Ausschnitts (0..1)
     final RectF paper = new RectF();
     final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -36,6 +44,12 @@ final class CropView extends View {
         line.setStrokeWidth(Ui.dp(c, 1f));
         sg = new ScaleGestureDetector(c, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
             @Override public boolean onScale(ScaleGestureDetector d) {
+                if (drag != null) {
+                    drag.size = Math.max(3f, Math.min(45f, drag.size * d.getScaleFactor()));
+                    dragMoved = true;
+                    invalidate();
+                    return true;
+                }
                 zoom = Math.max(fit ? 0.5f : 1f, Math.min(6f, zoom * d.getScaleFactor()));
                 clamp(); invalidate();
                 return true;
@@ -89,6 +103,11 @@ final class CropView extends View {
 
     /** Zeichnet Papier, Rahmen und Foto in das Rechteck pap. */
     static void compose(Canvas c, RectF pap, Bitmap b, Rahmen rahmen, String text, float cx, float cy, float zoom, boolean fit) {
+        compose(c, pap, b, rahmen, text, cx, cy, zoom, fit, -1, 0, null);
+    }
+
+    static void compose(Canvas c, RectF pap, Bitmap b, Rahmen rahmen, String text, float cx, float cy, float zoom, boolean fit,
+                        int capFont, int capColor, java.util.List<TextEbene> layers) {
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         c.save();
         c.translate(pap.left, pap.top);
@@ -119,7 +138,12 @@ final class CropView extends View {
             c.drawBitmap(b, matrix(b, win, cx, cy, zoom, fit), paint);
         }
         c.restore();
-        rahmen.front(c, pap.width(), pap.height(), text);
+        rahmen.front(c, pap.width(), pap.height(), text, capFont, capColor);
+        if (layers != null) for (TextEbene t : layers) {
+            RectF box = t.draw(c, pap.width(), pap.height());
+            float pad = Math.min(pap.width(), pap.height()) * 0.03f;
+            t.hit.set(box.left + pap.left - pad, box.top + pap.top - pad, box.right + pap.left + pad, box.bottom + pap.top + pad);
+        }
         c.restore();
     }
 
@@ -145,8 +169,14 @@ final class CropView extends View {
             c.drawRoundRect(paper, r, r, gl);
             return;
         }
-        compose(c, paper, bmp, rahmen, text, cx, cy, zoom, fit);
+        compose(c, paper, bmp, rahmen, text, cx, cy, zoom, fit, capFont, capColor, layers);
         c.drawRect(paper, line);
+        if (drag != null) {
+            Paint sel = new Paint(Paint.ANTI_ALIAS_FLAG);
+            sel.setStyle(Paint.Style.STROKE); sel.setColor(Ui.GOLD); sel.setStrokeWidth(Ui.dp(getContext(), 1.5f));
+            sel.setPathEffect(new android.graphics.DashPathEffect(new float[]{Ui.dp(getContext(), 5), Ui.dp(getContext(), 4)}, 0));
+            c.drawRoundRect(drag.hit, Ui.dp(getContext(), 6), Ui.dp(getContext(), 6), sel);
+        }
     }
 
     @Override public boolean onTouchEvent(MotionEvent e) {
@@ -155,7 +185,41 @@ final class CropView extends View {
             return true;
         }
         getParent().requestDisallowInterceptTouchEvent(true);
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            drag = null; dragMoved = false; downX = e.getX(); downY = e.getY();
+            for (int i = layers.size() - 1; i >= 0; i--) if (layers.get(i).hit.contains(e.getX(), e.getY())) { drag = layers.get(i); break; }
+            if (drag != null) invalidate();
+        }
         sg.onTouchEvent(e);
+        if (drag != null) {
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN: lx = e.getX(); ly = e.getY(); break;
+                case MotionEvent.ACTION_POINTER_UP: case MotionEvent.ACTION_POINTER_DOWN: lx = e.getX(0); ly = e.getY(0); break;
+                case MotionEvent.ACTION_MOVE:
+                    if (!sg.isInProgress() && e.getPointerCount() == 1) {
+                        if (Math.abs(e.getX() - downX) + Math.abs(e.getY() - downY) > Ui.dp(getContext(), 6)) dragMoved = true;
+                        drag.x = Math.max(0f, Math.min(1f, drag.x + (e.getX() - lx) / paper.width()));
+                        drag.y = Math.max(0f, Math.min(1f, drag.y + (e.getY() - ly) / paper.height()));
+                        lx = e.getX(); ly = e.getY();
+                        invalidate();
+                    }
+                    break;
+                case MotionEvent.ACTION_UP: case MotionEvent.ACTION_CANCEL:
+                    getParent().requestDisallowInterceptTouchEvent(false);
+                    TextEbene t = drag;
+                    boolean tap = !dragMoved && e.getActionMasked() == MotionEvent.ACTION_UP;
+                    drag = null;
+                    invalidate();
+                    if (tap && onLayerTap != null) onLayerTap.on(t);
+                    break;
+            }
+            return true;
+        }
+        if (e.getActionMasked() == MotionEvent.ACTION_UP && rahmen.hasText() && onCaptionTap != null
+                && Math.abs(e.getX() - downX) + Math.abs(e.getY() - downY) < Ui.dp(getContext(), 6)) {
+            RectF win = windowIn(paper);
+            if (paper.contains(e.getX(), e.getY()) && !win.contains(e.getX(), e.getY())) { onCaptionTap.run(); return true; }
+        }
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN: lx = e.getX(); ly = e.getY(); break;
             case MotionEvent.ACTION_POINTER_UP: case MotionEvent.ACTION_POINTER_DOWN:
@@ -221,7 +285,7 @@ final class CropView extends View {
         Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(out);
         c.drawColor(Color.WHITE);
-        compose(c, new RectF(0, 0, w, h), full != null ? full : bmp, rahmen, text, cx, cy, zoom, fit);
+        compose(c, new RectF(0, 0, w, h), full != null ? full : bmp, rahmen, text, cx, cy, zoom, fit, capFont, capColor, layers);
         if (landscape) {
             Matrix r = new Matrix();
             r.postRotate(90);
@@ -229,6 +293,7 @@ final class CropView extends View {
             out.recycle();
             out = rot;
         }
+        postInvalidate();
         return out;
     }
 }
