@@ -3,7 +3,7 @@
 const N = window.N || null;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const VER = N ? N.version() : '1.12';
+const VER = N ? N.version() : '1.13';
 const VCODE = N ? +N.versionCode() : 10;
 const UPD_REPO = 'catcar727/BildWerk';
 const LS = {
@@ -244,7 +244,7 @@ $('#paper').addEventListener('pointerup', endPtr);
 $('#paper').addEventListener('pointercancel', endPtr);
 
 /* Beim Scrollen bleibt das Foto oben stehen – etwas kleiner, damit Platz für die Einstellungen bleibt */
-let compact = false;
+let compact = false, editing = false;
 (() => {
   const v = $('#v-bild'), st = $('#stage');
   let lock = false;
@@ -253,7 +253,7 @@ let compact = false;
     const stuck = st.getBoundingClientRect().top <= v.getBoundingClientRect().top + parseFloat(getComputedStyle(v).paddingTop) + 1 && v.scrollTop > 40;
     st.classList.toggle('stuck', stuck);
     // Hysterese, damit es an der Grenze nicht hin- und herspringt
-    const want = compact ? v.scrollTop > 120 : v.scrollTop > 220;
+    const want = editing || (compact ? v.scrollTop > 120 : v.scrollTop > 220);
     if (want !== compact && !gest) {
       compact = want; lock = true;
       layout();
@@ -427,6 +427,24 @@ function openEditor(l, isNew) {
   if (!cap) { selLayer = l; renderLayers(); }
   edRender();
   $('#ed').hidden = false;
+  pinPhoto();
+}
+/* Bild oben festhalten, Editor bekommt den Rest des Bildschirms */
+function pinPhoto() {
+  editing = true;
+  if (view !== 'bild') show('bild');
+  const v = $('#v-bild'), st = $('#stage');
+  if (!compact) { compact = true; layout(); }
+  const pad = parseFloat(getComputedStyle(v).paddingTop) || 0;
+  const target = st.offsetTop - pad;
+  if (v.scrollTop < target) v.scrollTop = target;
+  requestAnimationFrame(fitEditor);
+}
+function fitEditor() {
+  if ($('#ed').hidden) return;
+  const bottom = $('#stage').getBoundingClientRect().bottom;
+  const avail = Math.max(260, window.innerHeight - bottom - 6);
+  document.documentElement.style.setProperty('--edMax', avail + 'px');
 }
 function edRender() {
   const cap = !edLayer;
@@ -453,7 +471,6 @@ $('#edText').addEventListener('input', e => {
   edApply();
 });
 $('#ed').addEventListener('click', e => {
-  if (e.target.id === 'ed') return closeEditor();
   const fo = e.target.closest('[data-fo]'), co = e.target.closest('[data-co]'), fx = e.target.closest('[data-fx]');
   if (fo) { if (edLayer) edLayer.font = +fo.dataset.fo; else S.capFont = +fo.dataset.fo; }
   else if (co) { if (edLayer) edLayer.color = +co.dataset.co; else S.capColor = +co.dataset.co; }
@@ -464,7 +481,7 @@ $('#ed').addEventListener('click', e => {
 });
 $('#edSize').addEventListener('input', e => { edLayer.size = +e.target.value; $('#edSizeV').textContent = Math.round(edLayer.size); edApply(); });
 $('#edRot').addEventListener('input', e => { edLayer.rot = +e.target.value; $('#edRotV').textContent = Math.round(edLayer.rot) + '°'; edApply(); });
-function closeEditor() { $('#ed').hidden = true; selLayer = null; renderLayers(); if (!edLayer) refreshFrame(true); }
+function closeEditor() { editing = false; $('#ed').hidden = true; selLayer = null; renderLayers(); if (!edLayer) refreshFrame(true); }
 $('#edClose').addEventListener('click', closeEditor);
 $('#edDone').addEventListener('click', closeEditor);
 $('#edDel').addEventListener('click', () => {
@@ -698,6 +715,7 @@ const INTRO = [
   {art: 'feedback', t: 'Feedback & Updates', p: 'Unten in der Leiste: Bild, Drucker, Feedback und Einstellungen. Neue Versionen findet BildWerk bei jedem Öffnen selbst.'}
 ];
 const NEWS = [
+  {v: '1.13', art: 'text', t: 'Live-Vorschau beim Text', p: 'Beim Bearbeiten von Texten bleibt das Bild oben stehen. Schrift, Farbe, Effekt und Größe siehst du sofort – und den Text kannst du dabei direkt im Bild verschieben.'},
   {v: '1.12', art: 'text', t: '36 neue Schriften', p: 'Jetzt 49 Schriften, sortiert nach Weihnachtlich, Schreibschrift, Handschrift, Auffällig und Klassisch – darunter Weihnachtsberg, Zuckerstange, Schneegestöber und Fraktur.'},
   {v: '1.12', art: 'crop', t: 'Foto bleibt sichtbar', p: 'Beim Scrollen bleibt dein Bild oben stehen und lässt sich weiter verschieben und zoomen, während du Rahmen, Texte und Papier wählst.'},
   {v: '1.11', art: 'frames', t: '19 Weihnachtsrahmen', p: 'Neue Kategorie „Weihnachten“: Text unten, oben, links, rechts, in der Ecke oder rundum. Dazu Schneekugel, Geschenk, Adventskranz und Weihnachtsmarkt.'},
@@ -879,7 +897,7 @@ window.onResume = () => {
   N && N.pushConn();
   setTimeout(() => { if (!resumePendingUpdate()) checkUpdate(false); }, 800);
 };
-window.addEventListener('resize', () => { if (view === 'bild') layout(); });
+window.addEventListener('resize', () => { if (view === 'bild') layout(); requestAnimationFrame(fitEditor); });
 
 /* ---------- Start ---------- */
 renderTools(); renderFormats(); renderCats(); renderCap(); renderLayers(); renderPrint(); renderHero('');

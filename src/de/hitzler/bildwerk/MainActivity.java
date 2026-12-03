@@ -87,7 +87,7 @@ public class MainActivity extends Activity {
     final ExecutorService poll = Executors.newSingleThreadExecutor();
     final Object drawLock = new Object();
     SharedPreferences prefs;
-    String version = "1.12";
+    String version = "1.13";
     long versionCode = 10;
 
     // Foto

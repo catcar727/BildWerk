@@ -1,11 +1,11 @@
 {
   "app": "BildWerk",
   "package": "de.hitzler.bildwerk",
-  "version": "1.12",
-  "versionCode": 13,
-  "url": "https://raw.githubusercontent.com/catcar727/BildWerk/main/apk/bildwerk-1.12-release.apk",
+  "version": "1.13",
+  "versionCode": 14,
+  "url": "https://raw.githubusercontent.com/catcar727/BildWerk/main/apk/bildwerk-1.13-release.apk",
   "size": 2114883,
-  "sha256": "73d946e0cf46fc1ab7ed5084a3351d7d520bfd21cecd6e724cc89bc2794d3f69",
+  "sha256": "d1f9e1ceebc552f3afb9780c33bd55f1dfa47b4c3cf2709815144bac9f2527dc",
   "date": "2026-12-03",
-  "notes": "Neu: 36 weitere Schriften (jetzt 49), sortiert nach Gruppen – darunter weihnachtliche wie Weihnachtsberg, Zuckerstange, Schneegestöber und Fraktur. Beim Scrollen bleibt das Foto oben sichtbar und bearbeitbar."
+  "notes": "Neu: Beim Bearbeiten von Texten bleibt das Bild oben fest stehen – Schrift, Farbe, Effekt und Größe siehst du sofort, und der Text lässt sich dabei direkt im Bild verschieben."
 }
