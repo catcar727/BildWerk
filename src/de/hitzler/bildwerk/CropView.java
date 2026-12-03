@@ -7,33 +7,36 @@ import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
+import android.graphics.PointF;
 import android.graphics.RectF;
+import android.media.FaceDetector;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
 import android.view.View;
 
-/** Vorschau im Papierformat: Bild verschieben (ziehen) und zoomen (zwei Finger). */
+/** Vorschau im Papierformat mit Rahmen: Bild verschieben (ziehen), zoomen (zwei Finger), automatisch zuschneiden. */
 final class CropView extends View {
     Bitmap bmp;
-    float aspect = 1800f / 1200f; // Höhe/Breite des Rahmens (Hochformat)
+    float aspect = 1800f / 1200f; // Höhe/Breite des Papiers (Hochformat)
     boolean landscape = false;
-    boolean border = false;
-    float zoom = 1f, cx = 0.5f, cy = 0.5f; // Mittelpunkt im Bild (0..1)
-    final RectF frame = new RectF();
-    final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    boolean fit = false;           // true = ganzes Bild zeigen statt Fenster füllen
+    Rahmen rahmen = Rahmen.ALLE[0];
+    String text = "";
+    float zoom = 1f, cx = 0.5f, cy = 0.5f; // Bildmitte des Ausschnitts (0..1)
+    final RectF paper = new RectF();
     final Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
     final ScaleGestureDetector sg;
     float lx, ly;
-    Runnable onEmptyTap;
+    Runnable onEmptyTap, onChanged;
 
     CropView(Context c) {
         super(c);
         line.setStyle(Paint.Style.STROKE);
-        line.setColor(Ui.GOLD);
-        line.setStrokeWidth(Ui.dp(c, 1.5f));
+        line.setColor(0x55D4AF37);
+        line.setStrokeWidth(Ui.dp(c, 1f));
         sg = new ScaleGestureDetector(c, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
             @Override public boolean onScale(ScaleGestureDetector d) {
-                zoom = Math.max(1f, Math.min(6f, zoom * d.getScaleFactor()));
+                zoom = Math.max(fit ? 0.5f : 1f, Math.min(6f, zoom * d.getScaleFactor()));
                 clamp(); invalidate();
                 return true;
             }
@@ -46,72 +49,104 @@ final class CropView extends View {
         requestLayout(); invalidate();
     }
 
-    /** Rahmenverhältnis Breite/Höhe, wie er angezeigt wird. */
-    float frameRatio() { return landscape ? aspect : 1f / aspect; }
+    float paperRatio() { return landscape ? aspect : 1f / aspect; }
 
     @Override protected void onMeasure(int wSpec, int hSpec) {
         int w = MeasureSpec.getSize(wSpec);
-        int maxH = MeasureSpec.getMode(hSpec) == MeasureSpec.UNSPECIFIED ? Integer.MAX_VALUE : MeasureSpec.getSize(hSpec);
-        int h = Math.min(maxH, Math.round(w / frameRatio()) + Ui.dp(getContext(), 16));
+        int maxH = Math.round(getResources().getDisplayMetrics().heightPixels * 0.5f);
+        int h = Math.min(maxH, Math.round(w / paperRatio()) + Ui.dp(getContext(), 16));
         setMeasuredDimension(w, h);
     }
 
-    void layoutFrame() {
+    void layoutPaper() {
         float pad = Ui.dp(getContext(), 8);
-        float aw = getWidth() - 2 * pad, ah = getHeight() - 2 * pad, r = frameRatio();
+        float aw = getWidth() - 2 * pad, ah = getHeight() - 2 * pad, r = paperRatio();
         float fw = aw, fh = aw / r;
         if (fh > ah) { fh = ah; fw = ah * r; }
         float l = (getWidth() - fw) / 2f, t = (getHeight() - fh) / 2f;
-        frame.set(l, t, l + fw, t + fh);
+        paper.set(l, t, l + fw, t + fh);
     }
 
-    /** Skalierung Bild → Rahmen, sodass der Rahmen bei zoom = 1 gefüllt ist. */
-    float baseScale(float fw, float fh) {
-        return Math.max(fw / bmp.getWidth(), fh / bmp.getHeight());
+    RectF windowIn(RectF pap) {
+        RectF w = rahmen.window(pap.width(), pap.height());
+        w.offset(pap.left, pap.top);
+        return w;
+    }
+
+    static float scaleFor(Bitmap b, float ww, float wh, float zoom, boolean fit) {
+        float sx = ww / b.getWidth(), sy = wh / b.getHeight();
+        return (fit ? Math.min(sx, sy) : Math.max(sx, sy)) * zoom;
     }
 
     void clamp() {
-        if (bmp == null || frame.width() <= 0) return;
-        float s = baseScale(frame.width(), frame.height()) * zoom;
-        float halfW = frame.width() / 2f / s / bmp.getWidth(), halfH = frame.height() / 2f / s / bmp.getHeight();
-        cx = Math.max(halfW, Math.min(1 - halfW, cx));
-        cy = Math.max(halfH, Math.min(1 - halfH, cy));
+        if (bmp == null || paper.width() <= 0) return;
+        RectF win = windowIn(paper);
+        float s = scaleFor(bmp, win.width(), win.height(), zoom, fit);
+        float halfW = win.width() / 2f / s / bmp.getWidth(), halfH = win.height() / 2f / s / bmp.getHeight();
+        cx = halfW >= 0.5f ? 0.5f : Math.max(halfW, Math.min(1 - halfW, cx));
+        cy = halfH >= 0.5f ? 0.5f : Math.max(halfH, Math.min(1 - halfH, cy));
     }
 
-    Matrix matrixFor(float fl, float ft, float fw, float fh) {
-        float s = baseScale(fw, fh) * zoom;
+    /** Zeichnet Papier, Rahmen und Foto in das Rechteck pap. */
+    static void compose(Canvas c, RectF pap, Bitmap b, Rahmen rahmen, String text, float cx, float cy, float zoom, boolean fit) {
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        c.save();
+        c.translate(pap.left, pap.top);
+        c.clipRect(0, 0, pap.width(), pap.height());
+        rahmen.back(c, pap.width(), pap.height());
+        RectF win = rahmen.window(pap.width(), pap.height());
+        float rad = rahmen.radius(pap.width(), pap.height());
+        c.save();
+        if (rad > 0) { Path cp = new Path(); cp.addRoundRect(win, rad, rad, Path.Direction.CW); c.clipPath(cp); }
+        else c.clipRect(win);
+        if (b == null) {
+            Paint g = new Paint();
+            g.setShader(new android.graphics.LinearGradient(0, win.top, 0, win.bottom, 0xFF8EC5E8, 0xFFF3D9A4, android.graphics.Shader.TileMode.CLAMP));
+            c.drawRect(win, g);
+            Paint hill = new Paint(Paint.ANTI_ALIAS_FLAG);
+            hill.setColor(0xFF6FA36B);
+            c.drawCircle(win.left + win.width() * 0.3f, win.bottom + win.height() * 0.25f, win.width() * 0.55f, hill);
+            hill.setColor(0xFFF6C34A);
+            c.drawCircle(win.right - win.width() * 0.25f, win.top + win.height() * 0.28f, win.width() * 0.1f, hill);
+        } else {
+            if (fit) {
+                // weicher Hintergrund: Bild füllend, abgedunkelt
+                Paint soft = new Paint(paint);
+                soft.setAlpha(90);
+                c.drawColor(Color.WHITE);
+                c.drawBitmap(b, matrix(b, win, 0.5f, 0.5f, 1f, false), soft);
+            }
+            c.drawBitmap(b, matrix(b, win, cx, cy, zoom, fit), paint);
+        }
+        c.restore();
+        rahmen.front(c, pap.width(), pap.height(), text);
+        c.restore();
+    }
+
+    static Matrix matrix(Bitmap b, RectF win, float cx, float cy, float zoom, boolean fit) {
+        float s = scaleFor(b, win.width(), win.height(), zoom, fit);
         Matrix m = new Matrix();
-        m.postTranslate(-cx * bmp.getWidth(), -cy * bmp.getHeight());
+        m.postTranslate(-cx * b.getWidth(), -cy * b.getHeight());
         m.postScale(s, s);
-        m.postTranslate(fl + fw / 2f, ft + fh / 2f);
+        m.postTranslate(win.centerX(), win.centerY());
         return m;
     }
 
     @Override protected void onDraw(Canvas c) {
-        layoutFrame();
+        layoutPaper();
         clamp();
-        Paint bg = new Paint();
-        bg.setColor(0xFF1D1912);
         if (bmp == null) {
-            c.drawRoundRect(frame, Ui.dp(getContext(), 14), Ui.dp(getContext(), 14), bg);
-            c.drawRoundRect(frame, Ui.dp(getContext(), 14), Ui.dp(getContext(), 14), line);
+            Paint bg = new Paint();
+            bg.setColor(0xFF1D1912);
+            float r = Ui.dp(getContext(), 14);
+            c.drawRoundRect(paper, r, r, bg);
+            Paint gl = new Paint(line);
+            gl.setColor(Ui.GOLD);
+            c.drawRoundRect(paper, r, r, gl);
             return;
         }
-        Paint white = new Paint();
-        white.setColor(Color.WHITE);
-        c.drawRect(frame, white);
-        RectF inner = innerRect(frame);
-        c.save();
-        c.clipRect(inner);
-        c.drawBitmap(bmp, matrixFor(inner.left, inner.top, inner.width(), inner.height()), paint);
-        c.restore();
-        c.drawRect(frame, line);
-    }
-
-    RectF innerRect(RectF f) {
-        if (!border) return new RectF(f);
-        float m = Math.min(f.width(), f.height()) * 0.05f;
-        return new RectF(f.left + m, f.top + m, f.right - m, f.bottom - m);
+        compose(c, paper, bmp, rahmen, text, cx, cy, zoom, fit);
+        c.drawRect(paper, line);
     }
 
     @Override public boolean onTouchEvent(MotionEvent e) {
@@ -127,7 +162,8 @@ final class CropView extends View {
                 lx = e.getX(0); ly = e.getY(0); break;
             case MotionEvent.ACTION_MOVE:
                 if (!sg.isInProgress() && e.getPointerCount() == 1) {
-                    float s = baseScale(frame.width(), frame.height()) * zoom;
+                    RectF win = windowIn(paper);
+                    float s = scaleFor(bmp, win.width(), win.height(), zoom, fit);
                     cx -= (e.getX() - lx) / s / bmp.getWidth();
                     cy -= (e.getY() - ly) / s / bmp.getHeight();
                     lx = e.getX(); ly = e.getY();
@@ -135,27 +171,57 @@ final class CropView extends View {
                 }
                 break;
             case MotionEvent.ACTION_UP: case MotionEvent.ACTION_CANCEL:
-                getParent().requestDisallowInterceptTouchEvent(false); break;
+                getParent().requestDisallowInterceptTouchEvent(false);
+                if (onChanged != null) onChanged.run();
+                break;
         }
         return true;
     }
 
-    /** Fertiges Druckbild im Hochformat (Breite × Höhe in Pixeln des Druckers). */
+    /** Automatischer Zuschnitt: Gesichter suchen und den Ausschnitt darauf ausrichten. Gibt die Anzahl Gesichter zurück. */
+    int autoCrop() {
+        fit = false; zoom = 1f; cx = 0.5f; cy = 0.5f;
+        if (bmp == null) return 0;
+        int found = 0;
+        try {
+            int max = 640;
+            float f = Math.min(1f, max / (float) Math.max(bmp.getWidth(), bmp.getHeight()));
+            int w = Math.max(2, Math.round(bmp.getWidth() * f) & ~1), h = Math.max(2, Math.round(bmp.getHeight() * f));
+            Bitmap small = Bitmap.createBitmap(w, h, Bitmap.Config.RGB_565);
+            Canvas c = new Canvas(small);
+            c.drawBitmap(bmp, null, new RectF(0, 0, w, h), new Paint(Paint.FILTER_BITMAP_FLAG));
+            FaceDetector.Face[] faces = new FaceDetector.Face[8];
+            found = new FaceDetector(w, h, faces.length).findFaces(small, faces);
+            small.recycle();
+            if (found > 0) {
+                float minX = 1, minY = 1, maxX = 0, maxY = 0;
+                PointF mid = new PointF();
+                for (int i = 0; i < found; i++) {
+                    faces[i].getMidPoint(mid);
+                    float ed = faces[i].eyesDistance();
+                    minX = Math.min(minX, (mid.x - ed * 1.5f) / w); maxX = Math.max(maxX, (mid.x + ed * 1.5f) / w);
+                    minY = Math.min(minY, (mid.y - ed * 1.6f) / h); maxY = Math.max(maxY, (mid.y + ed * 2.4f) / h);
+                }
+                cx = (minX + maxX) / 2f;
+                // Gesichter leicht oberhalb der Mitte (wirkt natürlicher)
+                cy = (minY + maxY) / 2f + 0.04f;
+            } else {
+                // ohne Gesichter: bei Hochkant-Motiven etwas nach oben (Köpfe, Himmel)
+                cy = bmp.getHeight() > bmp.getWidth() ? 0.42f : 0.5f;
+            }
+        } catch (Throwable t) { found = 0; }
+        clamp();
+        invalidate();
+        return found;
+    }
+
+    /** Fertiges Druckbild im Hochformat (Pixel des Druckers). */
     Bitmap render(Bitmap full, int pw, int ph) {
         int w = landscape ? ph : pw, h = landscape ? pw : ph;
         Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(out);
         c.drawColor(Color.WHITE);
-        RectF inner = innerRect(new RectF(0, 0, w, h));
-        Bitmap src = full != null ? full : bmp;
-        // gleiche Ausschnittsposition, aber mit dem Bild in voller Auflösung
-        Bitmap keep = bmp;
-        bmp = src;
-        c.save();
-        c.clipRect(inner);
-        c.drawBitmap(src, matrixFor(inner.left, inner.top, inner.width(), inner.height()), paint);
-        c.restore();
-        bmp = keep;
+        compose(c, new RectF(0, 0, w, h), full != null ? full : bmp, rahmen, text, cx, cy, zoom, fit);
         if (landscape) {
             Matrix r = new Matrix();
             r.postRotate(90);
