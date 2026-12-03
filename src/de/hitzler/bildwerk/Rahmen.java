@@ -254,7 +254,12 @@ final class Rahmen {
 
     /** Hintergrund (unter dem Foto). */
     void back(Canvas c, float w, float h) {
-        if (Weihnacht.is(kind)) { Weihnacht.back(kind, c, w, h); return; }
+        if (Weihnacht.is(kind)) Weihnacht.back(kind, c, w, h); else backInner(c, w, h);
+        // eigene Rahmenfarbe: ganze Fläche einfärben, das Foto kommt danach darüber
+        if (ovFrame != 0) c.drawColor(ovFrame);
+    }
+
+    private void backInner(Canvas c, float w, float h) {
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         int bg;
         switch (kind) {
@@ -498,6 +503,10 @@ final class Rahmen {
     static int ovColor;
     /** Größenfaktor für den Rahmentext (1 = Standard). */
     static float ovScale = 1f;
+    /** Eigene Rahmenfarbe (0 = Farbe des Rahmens). Wird vom Aufrufer um back()/front() gesetzt. */
+    static int ovFrame;
+    /** Papierbreite des laufenden Zeichnens – Obergrenze für vergrößerten Text. */
+    static float curW;
 
     /** Standardschrift des Rahmentexts (Index in Schriften), -1 = fest eingebaut. */
     int defaultFont() {
@@ -530,6 +539,7 @@ final class Rahmen {
 
     void front(Canvas c, float w, float h, String text, int fontIdx, int color, float scale) {
         ovScale = scale > 0 ? scale : 1f;
+        curW = w;
         ovFont = fontIdx >= 0 ? Schriften.get(fontIdx) : null;
         ovColor = color;
         try { frontInner(c, w, h, text); } finally { ovFont = null; ovColor = 0; ovScale = 1f; }
@@ -925,13 +935,16 @@ final class Rahmen {
                 spacing = 0.22f;
                 caption(c, sp, w / 2f, ty, w - 40 * u, 6.5f * u, gold, Schriften.get(defaultFont()), p);
                 p.setLetterSpacing(0.22f);
-                float tw = Math.min(p.measureText(sp), w - 40 * u);
+                float tw = p.measureText(sp);
                 p.setLetterSpacing(0);
                 s.setStrokeWidth(0.3f * u);
-                c.drawLine(10 * u, ty, w / 2f - tw / 2 - 3 * u, ty, s);
-                c.drawLine(w / 2f + tw / 2 + 3 * u, ty, w - 10 * u, ty, s);
-                diamond(c, 10 * u, ty, 0.8f * u, gp);
-                diamond(c, w - 10 * u, ty, 0.8f * u, gp);
+                // Zierlinien nur, solange neben dem (evtl. vergrößerten) Text Platz ist
+                if (w / 2f - tw / 2 - 3 * u > 13 * u) {
+                    c.drawLine(10 * u, ty, w / 2f - tw / 2 - 3 * u, ty, s);
+                    c.drawLine(w / 2f + tw / 2 + 3 * u, ty, w - 10 * u, ty, s);
+                    diamond(c, 10 * u, ty, 0.8f * u, gp);
+                    diamond(c, w - 10 * u, ty, 0.8f * u, gp);
+                }
                 break;
             }
             case MARMOR: {
@@ -1067,10 +1080,12 @@ final class Rahmen {
                 spacing = 0.45f;
                 caption(c, sp, w / 2f, ty, w - 40 * u, 4.2f * u, gold, Schriften.get(defaultFont()), p);
                 p.setLetterSpacing(0.45f);
-                float tw = Math.min(p.measureText(sp), w - 40 * u);
+                float tw = p.measureText(sp);
                 p.setLetterSpacing(0);
-                c.drawLine(w / 2f - tw / 2 - 9 * u, ty, w / 2f - tw / 2 - 3 * u, ty, s);
-                c.drawLine(w / 2f + tw / 2 + 3 * u, ty, w / 2f + tw / 2 + 9 * u, ty, s);
+                if (w / 2f - tw / 2 - 9 * u > 1.5f * u) {
+                    c.drawLine(w / 2f - tw / 2 - 9 * u, ty, w / 2f - tw / 2 - 3 * u, ty, s);
+                    c.drawLine(w / 2f + tw / 2 + 3 * u, ty, w / 2f + tw / 2 + 9 * u, ty, s);
+                }
                 break;
             }
             case AQUARELL: {
@@ -1751,7 +1766,10 @@ final class Rahmen {
         p.setTextSize(size);
         p.setLetterSpacing(spacing);
         float tw = p.measureText(t);
-        if (tw > maxW && maxW > 0) p.setTextSize(size * maxW / tw);
+        // vergrößert darf der Text über die Textfläche hinaus bis fast an den Papierrand wachsen
+        float lim = maxW;
+        if (ovScale > 1f && curW > 0) lim = Math.min(maxW * ovScale, curW * 0.96f);
+        if (tw > lim && lim > 0) p.setTextSize(size * lim / tw);
         Paint.FontMetrics fm = p.getFontMetrics();
         c.drawText(t, cx, cy - (fm.ascent + fm.descent) / 2f, p);
         p.setTextAlign(Paint.Align.LEFT);

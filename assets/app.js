@@ -3,7 +3,7 @@
 const N = window.N || null;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const VER = N ? N.version() : '1.16';
+const VER = N ? N.version() : '1.17';
 const VCODE = N ? +N.versionCode() : 10;
 const UPD_REPO = 'catcar727/BildWerk';
 const LS = {
@@ -33,7 +33,7 @@ const frameBy = k => FRAMES.find(f => f.k === k) || FRAMES[0];
 let ptype = N ? N.ptype() : 0;
 let formats = N ? J(N.formats(), []) : [{n: '4 × 6"', w: 1200, h: 1800}];
 const S = {
-  kind: LS.get('kind', 50), text: '', capFont: -1, capColor: 0, capScale: 1, edited: false,
+  kind: LS.get('kind', 50), text: '', capFont: -1, capColor: 0, capScale: 1, frameColor: LS.get('frameColor', 0), edited: false,
   zoom: 1, cx: .5, cy: .5, fit: false, landscape: false, layers: [],
   fmt: LS.get('fmt' + ptype, 0), copies: 1, cat: LS.get('cat', 0)
 };
@@ -72,7 +72,7 @@ let printing = false;
 const PREVIEW_LONG = 1100;   // Pixel der Rahmen-Ebenen (lange Seite)
 
 function stateJson() {
-  return JSON.stringify({kind: S.kind, text: S.text, capFont: S.capFont, capColor: S.capColor, capScale: S.capScale, zoom: S.zoom, cx: S.cx, cy: S.cy,
+  return JSON.stringify({kind: S.kind, text: S.text, capFont: S.capFont, capColor: S.capColor, capScale: S.capScale, frameColor: (+S.frameColor) >>> 0, zoom: S.zoom, cx: S.cx, cy: S.cy,
     fit: S.fit, landscape: S.landscape, gap: COL.gap, gapColor: (+COL.gapColor) >>> 0,
     cells: colOn() ? colRects().map((r, i) => { const c = COL.cells[i]; return {x: r[0], y: r[1], w: r[2], h: r[3], id: c ? c.id : -1, zoom: c ? c.zoom : 1, cx: c ? c.cx : .5, cy: c ? c.cy : .5}; }) : [],
     layers: S.layers.map(l => ({text: l.text, font: l.font, color: l.color, effect: l.effect, size: l.size, x: l.x, y: l.y, rot: l.rot}))});
@@ -171,7 +171,7 @@ function swapSrc(el, url) {
 }
 function layerUrl(part) {
   const [PW, PH] = paperPx();
-  let u = 'layer?part=' + part + '&k=' + S.kind + '&w=' + PW + '&h=' + PH + '&wv=' + weather.v;
+  let u = 'layer?part=' + part + '&k=' + S.kind + '&w=' + PW + '&h=' + PH + '&wv=' + weather.v + '&fc=' + ((+S.frameColor) >>> 0);
   if (part === 'front') u += '&t=' + encodeURIComponent(S.text) + '&f=' + S.capFont + '&c=' + ((+S.capColor) >>> 0) + '&s=' + Math.round(S.capScale * 100);
   return u;
 }
@@ -182,6 +182,15 @@ function refreshFrame(immediate) {
   const go = () => swapSrc($('#lFront'), layerUrl('front'));
   if (immediate) go(); else frontT = setTimeout(go, 260);
 }
+
+/* Eigene Rahmenfarbe – für jeden Rahmen, 0 = Originalfarbe */
+const FRAME_COLORS = [0, 0xFF000000, 0xFFFFFFFF, 0xFFF4EADB, 0xFFC9A24A, 0xFF6E6E6E, 0xFF9E1B22, 0xFF5A1426, 0xFFF6D6DE,
+  0xFF143D2B, 0xFF105240, 0xFFCFEBDD, 0xFF0E1830, 0xFF2D5AA8, 0xFF8EC5E8, 0xFF6A3B1C, 0xFFE8B04B, 0xFF8E5CC9];
+const frameDots = () => FRAME_COLORS.map(c => c ? `<button class="${(+c >>> 0) === (+S.frameColor >>> 0) ? 'on' : ''}" data-fc="${c}" style="background:${css(c)}" aria-label="Rahmenfarbe"></button>`
+  : `<button class="std ${!S.frameColor ? 'on' : ''}" data-fc="0">Original</button>`).join('');
+function renderFrameCols() { $('#frameCols').innerHTML = frameDots(); if (!$('#ed').hidden) $('#edFrame').innerHTML = frameDots(); }
+function setFrameColor(c) { S.frameColor = c; LS.set('frameColor', c); renderFrameCols(); refreshFrame(true); }
+$('#frameCols').addEventListener('click', e => { const b = e.target.closest('[data-fc]'); if (b) setFrameColor(+b.dataset.fc); });
 
 /* Texte im Bild (Vorschau in CSS, Druck in Java mit denselben Schriften) */
 let selLayer = null;
@@ -563,6 +572,8 @@ function openEditor(l, isNew) {
   $('#edTitle').textContent = cap ? 'Rahmentext' : (isNew ? 'Neuer Text' : 'Text bearbeiten');
   $('#edText').value = cap ? S.text : l.text;
   $('#edMore').hidden = cap;
+  $('#edFrameBox').hidden = !cap;
+  if (cap) $('#edFrame').innerHTML = frameDots();
   $('#edDel').hidden = cap;
   if (!cap) { selLayer = l; renderLayers(); }
   edRender();
@@ -611,6 +622,7 @@ $('#edText').addEventListener('input', e => {
   edApply();
 });
 $('#ed').addEventListener('click', e => {
+  const fc = e.target.closest('[data-fc]'); if (fc) return setFrameColor(+fc.dataset.fc);
   const fo = e.target.closest('[data-fo]'), co = e.target.closest('[data-co]'), fx = e.target.closest('[data-fx]');
   if (fo) { if (edLayer) edLayer.font = +fo.dataset.fo; else S.capFont = +fo.dataset.fo; }
   else if (co) { if (edLayer) edLayer.color = +co.dataset.co; else S.capColor = +co.dataset.co; }
@@ -623,11 +635,11 @@ $('#ed').addEventListener('click', e => {
 function sizeUi() {
   const r = $('#edSize');
   if (edLayer) { r.min = 3; r.max = 45; r.step = 0.5; r.value = edLayer.size; $('#edSizeV').textContent = Math.round(edLayer.size); }
-  else { r.min = 50; r.max = 250; r.step = 5; r.value = Math.round(S.capScale * 100); $('#edSizeV').textContent = Math.round(S.capScale * 100) + ' %'; }
+  else { r.min = 30; r.max = 250; r.step = 5; r.value = Math.round(S.capScale * 100); $('#edSizeV').textContent = Math.round(S.capScale * 100) + ' %'; }
 }
 function setSize(v) {
   if (edLayer) edLayer.size = Math.max(3, Math.min(45, v));
-  else { S.capScale = Math.max(0.5, Math.min(2.5, v / 100)); LS.set('capScale', S.capScale); }
+  else { S.capScale = Math.max(0.3, Math.min(2.5, v / 100)); LS.set('capScale', S.capScale); }
   sizeUi(); edApply();
 }
 $('#edSize').addEventListener('input', e => setSize(+e.target.value));
@@ -923,10 +935,12 @@ const INTRO = [
   {art: 'feedback', t: 'Feedback & Updates', p: 'Unten in der Leiste: Bild, Drucker, Feedback und Einstellungen. Neue Versionen findet BildWerk bei jedem Öffnen selbst.'}
 ];
 const NEWS = [
+  {v: '1.17', art: 'frames', t: 'Eigene Rahmenfarbe', p: 'Unter den Rahmen und im Rahmentext-Editor: 17 Farben für jeden Rahmen – auch für die Weihnachtsrahmen mit weichem Übergang. „Original“ stellt die Farbe des Rahmens wieder her.'},
+  {v: '1.17', art: 'text', t: 'Mehr Spielraum bei der Größe', p: 'Der Rahmentext lässt sich jetzt von 30 bis 250 % einstellen und darf beim Vergrößern bis fast an den Papierrand wachsen.'},
   {v: '1.16', art: 'print', t: 'Papier-Zähler', p: 'Nach dem Einlegen „Neu eingelegt“ antippen – BildWerk zählt jeden Druck herunter, warnt vor dem letzten Blatt und fragt, wenn eine Kopie mehr gedruckt werden soll als Papier da ist. Paketgröße unter „Drucker“, beim Pearl 10 Blatt. Der Pearl druckt jetzt bis zu 10 Kopien auf einmal.'},
   {v: '1.15', art: 'frames', t: 'Collagen', p: 'Unter „Aufteilung“: Hälften, 4, 6, 8 oder 9 Felder, Kästchen mit Rechteck und mehr. Jedes Feld bekommt sein eigenes Foto und lässt sich verschieben, zoomen und beschriften.'},
   {v: '1.15', art: 'crop', t: 'Hintergrundbild', p: 'Dein Hauptfoto wird bei Collagen zum Hintergrund – es scheint in leeren Feldern durch. Mit Fuge „Durchsichtig“ liegt die Aufteilung als Gitter über einem einzigen Bild.'},
-  {v: '1.14', art: 'text', t: 'Schriftgröße', p: 'Direkt unter dem Textfeld: A− und A+ oder den Regler ziehen – für eigene Texte und jetzt auch für den Rahmentext (50 bis 250 %).'},
+  {v: '1.14', art: 'text', t: 'Schriftgröße', p: 'Direkt unter dem Textfeld: A− und A+ oder den Regler ziehen – für eigene Texte und jetzt auch für den Rahmentext (30 bis 250 %).'},
   {v: '1.13', art: 'text', t: 'Live-Vorschau beim Text', p: 'Beim Bearbeiten von Texten bleibt das Bild oben stehen. Schrift, Farbe, Effekt und Größe siehst du sofort – und den Text kannst du dabei direkt im Bild verschieben.'},
   {v: '1.12', art: 'text', t: '36 neue Schriften', p: 'Jetzt 49 Schriften, sortiert nach Weihnachtlich, Schreibschrift, Handschrift, Auffällig und Klassisch – darunter Weihnachtsberg, Zuckerstange, Schneegestöber und Fraktur.'},
   {v: '1.12', art: 'crop', t: 'Foto bleibt sichtbar', p: 'Beim Scrollen bleibt dein Bild oben stehen und lässt sich weiter verschieben und zoomen, während du Rahmen, Texte und Papier wählst.'},
@@ -1112,7 +1126,7 @@ window.onResume = () => {
 window.addEventListener('resize', () => { if (view === 'bild') layout(); requestAnimationFrame(fitEditor); });
 
 /* ---------- Start ---------- */
-renderColOpts(); renderTools(); renderFormats(); renderPaper(); renderCats(); renderCap(); renderLayers(); renderPrint(); renderHero('');
+renderColOpts(); renderTools(); renderFormats(); renderPaper(); renderCats(); renderFrameCols(); renderCap(); renderLayers(); renderPrint(); renderHero('');
 requestAnimationFrame(() => { layout(); refreshFrame(true); renderThumbs(); });
 document.fonts && document.fonts.ready.then(() => renderLayers());
 (() => {

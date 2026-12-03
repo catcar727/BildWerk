@@ -22,6 +22,7 @@ final class Bild {
     String text = "";
     int capFont = -1, capColor = 0;
     float capScale = 1f;
+    int frameColor;   // 0 = Farbe des Rahmens
     float zoom = 1f, cx = 0.5f, cy = 0.5f;
     boolean fit, landscape;
     final List<TextEbene> layers = new ArrayList<>();
@@ -41,6 +42,7 @@ final class Bild {
         b.text = o.optString("text", "");
         b.capFont = o.optInt("capFont", -1);
         b.capScale = (float) o.optDouble("capScale", 1);
+        b.frameColor = (int) o.optLong("frameColor", 0);
         b.capColor = (int) o.optLong("capColor", 0);
         b.zoom = (float) o.optDouble("zoom", 1);
         b.cx = (float) o.optDouble("cx", .5);
@@ -97,6 +99,7 @@ final class Bild {
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
         c.save();
         c.clipRect(0, 0, w, h);
+        Rahmen.ovFrame = frameColor;
         rahmen.back(c, w, h);
         RectF win = rahmen.window(w, h);
         float rad = rahmen.radius(w, h);
@@ -116,6 +119,7 @@ final class Bild {
         if (!cells.isEmpty()) collage(c, win, b, paint);
         c.restore();
         rahmen.front(c, w, h, text, capFont, capColor, capScale);
+        Rahmen.ovFrame = 0;
         if (withLayers) for (TextEbene t : layers) t.draw(c, w, h);
         c.restore();
     }

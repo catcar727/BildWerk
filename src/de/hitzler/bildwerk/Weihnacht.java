@@ -42,6 +42,7 @@ final class Weihnacht {
     }
 
     static int bg(int k) {
+        if (Rahmen.ovFrame != 0) return Rahmen.ovFrame;
         switch (k) {
             case TANNE_U: case TANNE_L: return 0xFF143D2B;
             case SCHNEE_U: return 0xFFF6F8FB;
@@ -517,10 +518,12 @@ final class Weihnacht {
             p.setTextSize(size);
             float widest = 0;
             for (String l : ls) widest = Math.max(widest, p.measureText(l));
-            float sz = size;
-            if (widest > area.width() * 0.92f) sz = size * area.width() * 0.92f / widest;
+            float sz = size, k = Math.max(1f, Rahmen.ovScale);
+            float aw = area.width() * 0.92f * k, ah = area.height() * 0.82f * k;
+            if (Rahmen.curW > 0) aw = Math.min(aw, Rahmen.curW * 0.96f);
+            if (widest > aw) sz = size * aw / widest;
             float hNeed = sz * 1.18f * ls.length;
-            if (hNeed > area.height() * 0.82f) sz *= area.height() * 0.82f / hNeed;
+            if (hNeed > ah) sz *= ah / hNeed;
             if (sz > bestSize * 1.08f) { bestSize = sz; best = ls; }
         }
         p.setTextSize(bestSize);

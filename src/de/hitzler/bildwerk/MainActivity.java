@@ -88,7 +88,7 @@ public class MainActivity extends Activity {
     final ExecutorService poll = Executors.newSingleThreadExecutor();
     final Object drawLock = new Object();
     SharedPreferences prefs;
-    String version = "1.16";
+    String version = "1.17";
     long versionCode = 10;
 
     // Foto
@@ -284,8 +284,10 @@ public class MainActivity extends Activity {
         Bitmap bm = Bitmap.createBitmap(w, hh, Bitmap.Config.ARGB_8888);
         synchronized (drawLock) {
             Canvas c = new Canvas(bm);
+            Rahmen.ovFrame = (int) Long.parseLong(u.getQueryParameter("fc") == null ? "0" : u.getQueryParameter("fc"));
             if (front) r.front(c, w, hh, t == null ? "" : t, qi(u, "f", -1), (int) Long.parseLong(u.getQueryParameter("c") == null ? "0" : u.getQueryParameter("c")), qi(u, "s", 100) / 100f);
             else { c.drawColor(Color.WHITE); r.back(c, w, hh); }
+            Rahmen.ovFrame = 0;
         }
         ByteArrayOutputStream bo = new ByteArrayOutputStream();
         bm.compress(Bitmap.CompressFormat.PNG, 100, bo);
