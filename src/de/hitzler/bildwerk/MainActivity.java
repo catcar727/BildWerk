@@ -2035,7 +2035,7 @@ public class MainActivity extends Activity {
         String[][] feats = {
                 {"Zwei Drucker", "Liene Photo Printer über WLAN und Pearl N200 Pro über Bluetooth – einfach unter „Drucker“ wählen."},
                 {"Direkt drucken", "Ohne Liene-App, ohne Konto, ohne Werbung – BildWerk spricht selbst mit dem Drucker."},
-                {"50 Rahmen", "Klassisch (auch Holz & Museum), Polaroid, Urlaub, Anlässe, alle vier Jahreszeiten, Wetter und Lustiges – mit eigenem Text."},
+                {"62 Rahmen", "Elegant (Art déco, Marmor, Barock, Smaragd …), Klassisch, Polaroid, Urlaub, Anlässe, alle vier Jahreszeiten, Wetter und Lustiges – mit eigenem Text."},
                 {"Automatisch zugeschnitten", "Das Foto passt sich jedem Rahmen an, Gesichter werden erkannt und mittig gesetzt."},
                 {"Oder selbst anpassen", "Verschieben, zoomen, „Füllen“ oder „Ganzes Bild“, Hoch- oder Querformat."},
                 {"Wetter-Rahmen", "Zeigen das Wetter zum Zeitpunkt der Aufnahme – Temperatur, Wetterlage, Ort, Datum und Uhrzeit. Auch im WetterWerk-Look."},
@@ -2061,7 +2061,7 @@ public class MainActivity extends Activity {
         }
         LinearLayout nw = Ui.card(this);
         nw.addView(Ui.text(this, "Neu in Version " + version, 15, Ui.GOLD, Ui.SEMI));
-        nw.addView(Ui.text(this, "•  Neu: 12 Rahmen – Sommer, Halloween, Silvester, Abschluss, Camping, Unterwasser, Palmen, Zeitung, Gesucht, Pixel, Holz, Museum\n•  Jetzt 50 Rahmen, alle vier Jahreszeiten\n•  Teilen & Galerie, Wetter-Rahmen, Text-Editor, Pearl & Fotodrucker", 14, Ui.TEXT, Ui.REG), Ui.lpm(this, -1, -2, 0, 6, 0, 0));
+        nw.addView(Ui.text(this, "•  Neu: Kategorie „Elegant“ mit 12 edlen Rahmen – Art déco, Bordeaux, Marmor, Smaragd, Nachtblau, Champagner, Roségold, Lorbeer, Barock, Schwarz & Gold, Passepartout, Aquarell\n•  Goldornamente, Marmor-Maserung, gesperrte Schriften\n•  Jetzt 62 Rahmen", 14, Ui.TEXT, Ui.REG), Ui.lpm(this, -1, -2, 0, 6, 0, 0));
         b.addView(nw, Ui.lpm(this, -1, -2, 0, 10, 0, 0));
         if (firstStart) {
             LinearLayout pc = Ui.card(this);
