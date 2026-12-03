@@ -331,3 +331,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 /* Text-Editor: Bild bleibt oben sichtbar und bedienbar, Editor nur unten */
 #ed{background:transparent;pointer-events:none}
 #ed .sheet-in{pointer-events:auto;max-height:var(--edMax,55vh);box-shadow:0 -12px 24px rgba(0,0,0,.6)}
+.sizerow{display:flex;align-items:center;gap:12px}
+.sizerow input{flex:1}
+.szb{width:42px;height:36px;border-radius:999px;border:1px solid var(--line2);font-size:12px;font-weight:500;flex:none}
+.szb.big{font-size:16px}
+.szb:active{background:var(--sel-bg);color:var(--sel-tx)}

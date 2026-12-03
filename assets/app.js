@@ -3,7 +3,7 @@
 const N = window.N || null;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const VER = N ? N.version() : '1.13';
+const VER = N ? N.version() : '1.14';
 const VCODE = N ? +N.versionCode() : 10;
 const UPD_REPO = 'catcar727/BildWerk';
 const LS = {
@@ -33,12 +33,13 @@ const frameBy = k => FRAMES.find(f => f.k === k) || FRAMES[0];
 let ptype = N ? N.ptype() : 0;
 let formats = N ? J(N.formats(), []) : [{n: '4 × 6"', w: 1200, h: 1800}];
 const S = {
-  kind: LS.get('kind', 50), text: '', capFont: -1, capColor: 0, edited: false,
+  kind: LS.get('kind', 50), text: '', capFont: -1, capColor: 0, capScale: 1, edited: false,
   zoom: 1, cx: .5, cy: .5, fit: false, landscape: false, layers: [],
   fmt: LS.get('fmt' + ptype, 0), copies: 1, cat: LS.get('cat', 0)
 };
 if (!FRAMES.some(f => f.k === S.kind)) S.kind = FRAMES[0].k;
 S.text = LS.get('capText', frameBy(S.kind).d);
+S.capScale = LS.get('capScale', 1);
 let photo = null;           // {w,h,v}
 let weather = {v: 0};
 let conn = {open: false, type: ptype, busy: false};
@@ -46,7 +47,7 @@ let printing = false;
 const PREVIEW_LONG = 1100;   // Pixel der Rahmen-Ebenen (lange Seite)
 
 function stateJson() {
-  return JSON.stringify({kind: S.kind, text: S.text, capFont: S.capFont, capColor: S.capColor, zoom: S.zoom, cx: S.cx, cy: S.cy,
+  return JSON.stringify({kind: S.kind, text: S.text, capFont: S.capFont, capColor: S.capColor, capScale: S.capScale, zoom: S.zoom, cx: S.cx, cy: S.cy,
     fit: S.fit, landscape: S.landscape, layers: S.layers.map(l => ({text: l.text, font: l.font, color: l.color, effect: l.effect, size: l.size, x: l.x, y: l.y, rot: l.rot}))});
 }
 
@@ -143,7 +144,7 @@ function swapSrc(el, url) {
 function layerUrl(part) {
   const [PW, PH] = paperPx();
   let u = 'layer?part=' + part + '&k=' + S.kind + '&w=' + PW + '&h=' + PH + '&wv=' + weather.v;
-  if (part === 'front') u += '&t=' + encodeURIComponent(S.text) + '&f=' + S.capFont + '&c=' + ((+S.capColor) >>> 0);
+  if (part === 'front') u += '&t=' + encodeURIComponent(S.text) + '&f=' + S.capFont + '&c=' + ((+S.capColor) >>> 0) + '&s=' + Math.round(S.capScale * 100);
   return u;
 }
 let frontT;
@@ -456,9 +457,9 @@ function edRender() {
     }).join('');
   $('#edColors').innerHTML = (cap ? `<button class="std ${!color ? 'on' : ''}" data-co="0">Standard</button>` : '') +
     COLORS.map(c => `<button class="${(+c >>> 0) === (+color >>> 0) ? 'on' : ''}" data-co="${c}" style="background:${css(c)}" aria-label="Farbe"></button>`).join('');
+  sizeUi();
   if (!cap) {
     $('#edFx').innerHTML = FX.map((x, i) => `<button class="chip ${i === edLayer.effect ? 'on' : ''}" data-fx="${i}">${x}</button>`).join('');
-    $('#edSize').value = edLayer.size; $('#edSizeV').textContent = Math.round(edLayer.size);
     $('#edRot').value = edLayer.rot; $('#edRotV').textContent = Math.round(edLayer.rot) + '°';
   }
 }
@@ -479,7 +480,20 @@ $('#ed').addEventListener('click', e => {
   edRender(); edApply();
   if (!edLayer) refreshFrame(true);
 });
-$('#edSize').addEventListener('input', e => { edLayer.size = +e.target.value; $('#edSizeV').textContent = Math.round(edLayer.size); edApply(); });
+/* Schriftgröße: eigene Texte 3–45, Rahmentext 50–250 % */
+function sizeUi() {
+  const r = $('#edSize');
+  if (edLayer) { r.min = 3; r.max = 45; r.step = 0.5; r.value = edLayer.size; $('#edSizeV').textContent = Math.round(edLayer.size); }
+  else { r.min = 50; r.max = 250; r.step = 5; r.value = Math.round(S.capScale * 100); $('#edSizeV').textContent = Math.round(S.capScale * 100) + ' %'; }
+}
+function setSize(v) {
+  if (edLayer) edLayer.size = Math.max(3, Math.min(45, v));
+  else { S.capScale = Math.max(0.5, Math.min(2.5, v / 100)); LS.set('capScale', S.capScale); }
+  sizeUi(); edApply();
+}
+$('#edSize').addEventListener('input', e => setSize(+e.target.value));
+$('#edSmaller').addEventListener('click', () => setSize(edLayer ? edLayer.size - 1 : S.capScale * 100 - 10));
+$('#edBigger').addEventListener('click', () => setSize(edLayer ? edLayer.size + 1 : S.capScale * 100 + 10));
 $('#edRot').addEventListener('input', e => { edLayer.rot = +e.target.value; $('#edRotV').textContent = Math.round(edLayer.rot) + '°'; edApply(); });
 function closeEditor() { editing = false; $('#ed').hidden = true; selLayer = null; renderLayers(); if (!edLayer) refreshFrame(true); }
 $('#edClose').addEventListener('click', closeEditor);
@@ -715,6 +729,7 @@ const INTRO = [
   {art: 'feedback', t: 'Feedback & Updates', p: 'Unten in der Leiste: Bild, Drucker, Feedback und Einstellungen. Neue Versionen findet BildWerk bei jedem Öffnen selbst.'}
 ];
 const NEWS = [
+  {v: '1.14', art: 'text', t: 'Schriftgröße', p: 'Direkt unter dem Textfeld: A− und A+ oder den Regler ziehen – für eigene Texte und jetzt auch für den Rahmentext (50 bis 250 %).'},
   {v: '1.13', art: 'text', t: 'Live-Vorschau beim Text', p: 'Beim Bearbeiten von Texten bleibt das Bild oben stehen. Schrift, Farbe, Effekt und Größe siehst du sofort – und den Text kannst du dabei direkt im Bild verschieben.'},
   {v: '1.12', art: 'text', t: '36 neue Schriften', p: 'Jetzt 49 Schriften, sortiert nach Weihnachtlich, Schreibschrift, Handschrift, Auffällig und Klassisch – darunter Weihnachtsberg, Zuckerstange, Schneegestöber und Fraktur.'},
   {v: '1.12', art: 'crop', t: 'Foto bleibt sichtbar', p: 'Beim Scrollen bleibt dein Bild oben stehen und lässt sich weiter verschieben und zoomen, während du Rahmen, Texte und Papier wählst.'},

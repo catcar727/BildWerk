@@ -504,6 +504,7 @@ final class Weihnacht {
     /** Text in eine Fläche setzen: 1 bis maxLines Zeilen, so groß wie möglich (höchstens size). */
     static void block(Canvas c, String t, RectF area, float size, int color, Typeface tf, int maxLines) {
         if (t == null || (t = t.trim()).isEmpty()) return;
+        size *= Rahmen.ovScale;
         Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         p.setColor(Rahmen.ovColor != 0 ? Rahmen.ovColor : color);
         p.setTypeface(Rahmen.ovFont != null ? Rahmen.ovFont : tf);

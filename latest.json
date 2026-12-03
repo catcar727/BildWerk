@@ -1,11 +1,11 @@
 {
   "app": "BildWerk",
   "package": "de.hitzler.bildwerk",
-  "version": "1.13",
-  "versionCode": 14,
-  "url": "https://raw.githubusercontent.com/catcar727/BildWerk/main/apk/bildwerk-1.13-release.apk",
+  "version": "1.14",
+  "versionCode": 15,
+  "url": "https://raw.githubusercontent.com/catcar727/BildWerk/main/apk/bildwerk-1.14-release.apk",
   "size": 2114883,
-  "sha256": "d1f9e1ceebc552f3afb9780c33bd55f1dfa47b4c3cf2709815144bac9f2527dc",
+  "sha256": "24d85634666c6121c42b0d3ac3ba17ba3d89f36bf5945cd5536b3ce2462c71c1",
   "date": "2026-12-03",
-  "notes": "Neu: Beim Bearbeiten von Texten bleibt das Bild oben fest stehen – Schrift, Farbe, Effekt und Größe siehst du sofort, und der Text lässt sich dabei direkt im Bild verschieben."
+  "notes": "Neu: Schriftgröße direkt unter dem Textfeld (A−, A+ oder Regler) – für eigene Texte und jetzt auch für den Rahmentext (50 bis 250 %)."
 }

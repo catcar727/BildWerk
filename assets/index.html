@@ -113,11 +113,12 @@
 <div id="ed" class="sheet" hidden><div class="sheet-in">
   <div class="sheet-h"><b id="edTitle">Text</b><button class="ring-btn small" id="edClose" aria-label="Fertig"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></button></div>
   <textarea id="edText" rows="2" placeholder="Dein Text"></textarea>
+  <div class="fb-l">Schriftgröße <span class="muted" id="edSizeV"></span></div>
+  <div class="sizerow"><button class="szb" id="edSmaller" aria-label="Kleiner">A−</button><input type="range" id="edSize" min="3" max="45" step="0.5"><button class="szb big" id="edBigger" aria-label="Größer">A+</button></div>
   <div class="fb-l">Schrift</div><div class="chips" id="edFonts"></div>
   <div class="fb-l">Farbe</div><div class="dots" id="edColors"></div>
   <div id="edMore">
     <div class="fb-l">Effekt</div><div class="chips" id="edFx"></div>
-    <div class="fb-l">Größe <span class="muted" id="edSizeV"></span></div><input type="range" id="edSize" min="3" max="45" step="0.5">
     <div class="fb-l">Drehung <span class="muted" id="edRotV"></span></div><input type="range" id="edRot" min="-45" max="45" step="1">
   </div>
   <div class="pair"><button class="btn" id="edDel">Löschen</button><button class="btn solid" id="edDone">Fertig</button></div>

@@ -21,6 +21,7 @@ final class Bild {
     Rahmen rahmen = Rahmen.ALLE[0];
     String text = "";
     int capFont = -1, capColor = 0;
+    float capScale = 1f;
     float zoom = 1f, cx = 0.5f, cy = 0.5f;
     boolean fit, landscape;
     final List<TextEbene> layers = new ArrayList<>();
@@ -30,6 +31,7 @@ final class Bild {
         b.rahmen = Rahmen.byKind(o.optInt("kind", 0));
         b.text = o.optString("text", "");
         b.capFont = o.optInt("capFont", -1);
+        b.capScale = (float) o.optDouble("capScale", 1);
         b.capColor = (int) o.optLong("capColor", 0);
         b.zoom = (float) o.optDouble("zoom", 1);
         b.cx = (float) o.optDouble("cx", .5);
@@ -90,7 +92,7 @@ final class Bild {
             c.drawBitmap(b, matrix(b, win, cx, cy, zoom, fit), paint);
         }
         c.restore();
-        rahmen.front(c, w, h, text, capFont, capColor);
+        rahmen.front(c, w, h, text, capFont, capColor, capScale);
         if (withLayers) for (TextEbene t : layers) t.draw(c, w, h);
         c.restore();
     }

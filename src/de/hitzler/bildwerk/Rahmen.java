@@ -496,6 +496,8 @@ final class Rahmen {
 
     static Typeface ovFont;
     static int ovColor;
+    /** Größenfaktor für den Rahmentext (1 = Standard). */
+    static float ovScale = 1f;
 
     /** Standardschrift des Rahmentexts (Index in Schriften), -1 = fest eingebaut. */
     int defaultFont() {
@@ -524,10 +526,13 @@ final class Rahmen {
     void front(Canvas c, float w, float h, String text) { front(c, w, h, text, -1, 0); }
 
     /** Verzierungen über dem Foto; fontIdx/color überschreiben den Stil des Rahmentexts (-1 / 0 = Standard). */
-    void front(Canvas c, float w, float h, String text, int fontIdx, int color) {
+    void front(Canvas c, float w, float h, String text, int fontIdx, int color) { front(c, w, h, text, fontIdx, color, 1f); }
+
+    void front(Canvas c, float w, float h, String text, int fontIdx, int color, float scale) {
+        ovScale = scale > 0 ? scale : 1f;
         ovFont = fontIdx >= 0 ? Schriften.get(fontIdx) : null;
         ovColor = color;
-        try { frontInner(c, w, h, text); } finally { ovFont = null; ovColor = 0; }
+        try { frontInner(c, w, h, text); } finally { ovFont = null; ovColor = 0; ovScale = 1f; }
     }
 
     private void frontInner(Canvas c, float w, float h, String text) {
@@ -1742,6 +1747,7 @@ final class Rahmen {
         p.setColor(ovColor != 0 ? ovColor : color);
         p.setTypeface(ovFont != null ? ovFont : tf);
         p.setTextAlign(Paint.Align.CENTER);
+        size *= ovScale;
         p.setTextSize(size);
         p.setLetterSpacing(spacing);
         float tw = p.measureText(t);
