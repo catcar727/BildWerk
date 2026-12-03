@@ -87,7 +87,7 @@ public class MainActivity extends Activity {
     final ExecutorService poll = Executors.newSingleThreadExecutor();
     final Object drawLock = new Object();
     SharedPreferences prefs;
-    String version = "1.11";
+    String version = "1.12";
     long versionCode = 10;
 
     // Foto
@@ -1117,7 +1117,7 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public String fonts() {
             JSONArray a = new JSONArray();
-            for (int i = 0; i < Schriften.NAMEN.length; i++) { JSONArray x = new JSONArray(); x.put(Schriften.NAMEN[i]); x.put(Schriften.DATEIEN[i]); a.put(x); }
+            for (int i = 0; i < Schriften.NAMEN.length; i++) { JSONArray x = new JSONArray(); x.put(Schriften.NAMEN[i]); x.put(Schriften.DATEIEN[i]); x.put(String.valueOf(Schriften.GRUPPEN.charAt(i))); a.put(x); }
             return a.toString();
         }
         @JavascriptInterface public String colors() {

@@ -3,7 +3,7 @@
 const N = window.N || null;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const VER = N ? N.version() : '1.11';
+const VER = N ? N.version() : '1.12';
 const VCODE = N ? +N.versionCode() : 10;
 const UPD_REPO = 'catcar727/BildWerk';
 const LS = {
@@ -26,6 +26,7 @@ const CATS = N ? J(N.categories(), ['Alle']) : ['Alle', 'Klassisch', 'Polaroid']
 const FONTS = N ? J(N.fonts(), []) : [['Handschrift', 'caveat_bold'], ['Pinsel', 'pacifico']];
 const COLORS = N ? J(N.colors(), []) : [0xFFFFFFFF, 0xFF1E1E1E];
 const FX = ['Normal', 'Schatten', 'Kontur', 'Banner'];
+const FONT_GROUPS = [['W', 'Weihnachtlich'], ['S', 'Schreibschrift'], ['H', 'Handschrift'], ['A', 'Auffällig'], ['K', 'Klassisch & klar']];
 const frameBy = k => FRAMES.find(f => f.k === k) || FRAMES[0];
 
 /* ---------- Zustand des Bilds ---------- */
@@ -89,7 +90,7 @@ function paperPx() {
 function layout() {
   const [PW, PH] = paperPx();
   const st = $('#stage');
-  const maxW = st.clientWidth || 320, maxH = Math.max(220, window.innerHeight * 0.5);
+  const maxW = st.clientWidth || 320, maxH = Math.max(compact ? 170 : 220, window.innerHeight * (compact ? 0.34 : 0.5));
   let dw = maxW, dh = maxW * PH / PW;
   if (dh > maxH) { dh = maxH; dw = maxH * PW / PH; }
   dw = Math.round(dw); dh = Math.round(dh);
@@ -181,7 +182,7 @@ function renderLayerList() {
   $('#layerCount').textContent = S.layers.length ? S.layers.length + (S.layers.length === 1 ? ' Text' : ' Texte') : '';
   $('#layerList').innerHTML = S.layers.length ? S.layers.map((l, i) =>
     `<div class="lrow" data-i="${i}"><div class="n" style="font-family:'f${l.font}'">${esc((l.text || '(leer)').replace(/\n/g, ' '))}</div><div class="m">${esc((FONTS[l.font] || [''])[0])} · ${FX[l.effect]}</div><button class="btn" data-ed="${i}">Bearbeiten</button></div>`).join('')
-    : '<div class="note" style="margin:0 0 4px">Freie Texte in 13 Schriften – zum Beispiel ein Name, ein Datum oder ein Spruch.</div>';
+    : '<div class="note" style="margin:0 0 4px">Freie Texte in 49 Schriften – zum Beispiel ein Name, ein Datum oder ein Spruch.</div>';
 }
 $('#layerList').addEventListener('click', e => { const b = e.target.closest('[data-ed]'); if (b) openEditor(S.layers[+b.dataset.ed], false); });
 $('#addText').addEventListener('click', () => {
@@ -241,6 +242,25 @@ function endPtr(e) {
 }
 $('#paper').addEventListener('pointerup', endPtr);
 $('#paper').addEventListener('pointercancel', endPtr);
+
+/* Beim Scrollen bleibt das Foto oben stehen – etwas kleiner, damit Platz für die Einstellungen bleibt */
+let compact = false;
+(() => {
+  const v = $('#v-bild'), st = $('#stage');
+  let lock = false;
+  v.addEventListener('scroll', () => {
+    if (lock) return;
+    const stuck = st.getBoundingClientRect().top <= v.getBoundingClientRect().top + parseFloat(getComputedStyle(v).paddingTop) + 1 && v.scrollTop > 40;
+    st.classList.toggle('stuck', stuck);
+    // Hysterese, damit es an der Grenze nicht hin- und herspringt
+    const want = compact ? v.scrollTop > 120 : v.scrollTop > 220;
+    if (want !== compact && !gest) {
+      compact = want; lock = true;
+      layout();
+      requestAnimationFrame(() => { lock = false; });
+    }
+  }, {passive: true});
+})();
 
 /* ---------- Werkzeuge ---------- */
 function pickPhoto() { if (N) N.pickPhoto(); else toast('Fotoauswahl geht nur auf dem Handy'); }
@@ -412,7 +432,10 @@ function edRender() {
   const cap = !edLayer;
   const font = cap ? S.capFont : edLayer.font, color = cap ? S.capColor : edLayer.color;
   $('#edFonts').innerHTML = (cap ? `<button class="chip ${font < 0 ? 'on' : ''}" data-fo="-1">Rahmen-Standard</button>` : '') +
-    FONTS.map((f, i) => `<button class="chip ${i === font ? 'on' : ''}" data-fo="${i}" style="font-family:'f${i}'">${esc(f[0])}</button>`).join('');
+    FONT_GROUPS.map(([g, label]) => {
+      const list = FONTS.map((f, i) => [f, i]).filter(([f]) => (f[2] || 'K') === g);
+      return list.length ? `<div class="fgrp">${label}</div>` + list.map(([f, i]) => `<button class="chip ${i === font ? 'on' : ''}" data-fo="${i}" style="font-family:'f${i}'">${esc(f[0])}</button>`).join('') : '';
+    }).join('');
   $('#edColors').innerHTML = (cap ? `<button class="std ${!color ? 'on' : ''}" data-co="0">Standard</button>` : '') +
     COLORS.map(c => `<button class="${(+c >>> 0) === (+color >>> 0) ? 'on' : ''}" data-co="${c}" style="background:${css(c)}" aria-label="Farbe"></button>`).join('');
   if (!cap) {
@@ -668,13 +691,15 @@ const INTRO = [
   {art: 'print', t: 'Foto wählen, drucken', p: 'Oben tippst du auf das Bild und wählst ein Foto. Unten „Drucken“ – BildWerk verbindet sich bei Bedarf selbst mit dem zuletzt genutzten Drucker.'},
   {art: 'frames', t: '81 Rahmen – oder keiner', p: 'Ganz vorn steht „Ohne Rahmen“ für randlose Fotos. Dazu: Weihnachten, elegant, klassisch, Polaroid, Urlaub, Anlässe, Jahreszeiten, Wetter und Lustiges. Die Vorschau zeigt jeden Rahmen gleich mit deinem Foto.'},
   {art: 'crop', t: 'Passt automatisch', p: 'BildWerk sucht Gesichter und setzt den Ausschnitt. Mit einem Finger verschiebst du, mit zwei Fingern zoomst du. „Ganzes Bild“ zeigt das Foto ohne Beschnitt.'},
-  {art: 'text', t: 'Texte in 13 Schriften', p: 'Den Rahmentext änderst du direkt. Eigene Texte setzt du frei ins Bild – mit Farbe, Schatten, Kontur oder Banner.'},
+  {art: 'text', t: 'Texte in 49 Schriften', p: 'Den Rahmentext änderst du direkt. Eigene Texte setzt du frei ins Bild – mit Farbe, Schatten, Kontur oder Banner.'},
   {art: 'weather', t: 'Wetter zur Aufnahme', p: 'Wetter-Rahmen zeigen Temperatur, Himmel und Ort vom Moment der Aufnahme. Fehlt der Ort im Foto, wählst du ihn einfach aus.'},
   {art: 'share', t: 'Teilen statt drucken', p: 'Das fertige Bild mit Rahmen kannst du auch teilen oder in der Galerie speichern – ganz ohne Drucker.'},
   {art: 'polli', t: 'Das ist Polli', p: 'Polli zeigt dir, ob der Drucker bereit ist, und strahlt, wenn alles klappt. Tipp ihn an für einen Hinweis.'},
   {art: 'feedback', t: 'Feedback & Updates', p: 'Unten in der Leiste: Bild, Drucker, Feedback und Einstellungen. Neue Versionen findet BildWerk bei jedem Öffnen selbst.'}
 ];
 const NEWS = [
+  {v: '1.12', art: 'text', t: '36 neue Schriften', p: 'Jetzt 49 Schriften, sortiert nach Weihnachtlich, Schreibschrift, Handschrift, Auffällig und Klassisch – darunter Weihnachtsberg, Zuckerstange, Schneegestöber und Fraktur.'},
+  {v: '1.12', art: 'crop', t: 'Foto bleibt sichtbar', p: 'Beim Scrollen bleibt dein Bild oben stehen und lässt sich weiter verschieben und zoomen, während du Rahmen, Texte und Papier wählst.'},
   {v: '1.11', art: 'frames', t: '19 Weihnachtsrahmen', p: 'Neue Kategorie „Weihnachten“: Text unten, oben, links, rechts, in der Ecke oder rundum. Dazu Schneekugel, Geschenk, Adventskranz und Weihnachtsmarkt.'},
   {v: '1.11', art: 'crop', t: 'Weicher Übergang', p: 'Bei den neuen Rahmen läuft dein Foto sanft in die Rahmenfarbe aus, ohne harte Kante. Der Text sitzt im Auslauf und bleibt gut lesbar.'},
   {v: '1.10', art: 'frames', t: 'Ohne Rahmen drucken', p: '„Ohne Rahmen“ steht jetzt in jeder Rahmen-Kategorie ganz vorn – ein Tipp, und das Foto wird randlos über das ganze Papier gedruckt.'},

@@ -1,3 +1,52 @@
+@font-face{font-family:'f0';src:url(fonts/caveat_bold.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f1';src:url(fonts/pacifico.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f2';src:url(fonts/dancing_script.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f3';src:url(fonts/permanent_marker.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f4';src:url(fonts/bebas_neue.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f5';src:url(fonts/lobster.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f6';src:url(fonts/amatic_sc.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f7';src:url(fonts/playfair_display.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f8';src:url(fonts/fredoka.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f9';src:url(fonts/bangers.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f10';src:url(fonts/satisfy.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f11';src:url(fonts/righteous.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f12';src:url(fonts/manrope_extrabold.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f13';src:url(fonts/mountains_of_christmas.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f14';src:url(fonts/emilys_candy.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f15';src:url(fonts/snowburst_one.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f16';src:url(fonts/unifrakturmaguntia.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f17';src:url(fonts/berkshire_swash.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f18';src:url(fonts/cinzel_decorative.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f19';src:url(fonts/henny_penny.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f20';src:url(fonts/princess_sofia.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f21';src:url(fonts/mystery_quest.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f22';src:url(fonts/grenze_gotisch.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f23';src:url(fonts/great_vibes.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f24';src:url(fonts/pinyon_script.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f25';src:url(fonts/allura.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f26';src:url(fonts/parisienne.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f27';src:url(fonts/sacramento.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f28';src:url(fonts/kaushan_script.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f29';src:url(fonts/yellowtail.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f30';src:url(fonts/cookie.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f31';src:url(fonts/courgette.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f32';src:url(fonts/indie_flower.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f33';src:url(fonts/shadows_into_light.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f34';src:url(fonts/kalam.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f35';src:url(fonts/rock_salt.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f36';src:url(fonts/fredericka_the_great.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f37';src:url(fonts/special_elite.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f38';src:url(fonts/rye.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f39';src:url(fonts/abril_fatface.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f40';src:url(fonts/alfa_slab_one.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f41';src:url(fonts/luckiest_guy.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f42';src:url(fonts/lilita_one.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f43';src:url(fonts/bungee.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f44';src:url(fonts/monoton.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f45';src:url(fonts/cherry_swash.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f46';src:url(fonts/oswald.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f47';src:url(fonts/comfortaa.ttf) format('truetype');font-display:swap}
+@font-face{font-family:'f48';src:url(fonts/quicksand.ttf) format('truetype');font-display:swap}
 /* BildWerk – Ruhepol-Design (Vorlage FunkStille): reines Schwarz, dünne Schrift, feine Linien, Farbe nur als Akzent */
 @font-face{font-family:'Manrope';src:url(manrope-latin-wght-normal.woff2) format('woff2');font-weight:200 800;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 @font-face{font-family:'Manrope';src:url(manrope-latin-ext-wght-normal.woff2) format('woff2');font-weight:200 800;unicode-range:U+0100-02AF,U+0304,U+0308,U+0329,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
@@ -141,19 +190,6 @@ nav .badge{position:absolute;top:0;left:calc(50% + 22px);width:6px;height:6px;bo
 .slide.vis .art .wave{animation:spWave 2s ease-out infinite;transform-box:fill-box;transform-origin:center}
 @keyframes drift{from{transform:translateX(-8px)}to{transform:translateX(8px)}}
 
-@font-face{font-family:'f0';src:url(fonts/caveat_bold.ttf) format('truetype');font-display:block}
-@font-face{font-family:'f1';src:url(fonts/pacifico.ttf) format('truetype');font-display:block}
-@font-face{font-family:'f2';src:url(fonts/dancing_script.ttf) format('truetype');font-display:block}
-@font-face{font-family:'f3';src:url(fonts/permanent_marker.ttf) format('truetype');font-display:block}
-@font-face{font-family:'f4';src:url(fonts/bebas_neue.ttf) format('truetype');font-display:block}
-@font-face{font-family:'f5';src:url(fonts/lobster.ttf) format('truetype');font-display:block}
-@font-face{font-family:'f6';src:url(fonts/amatic_sc.ttf) format('truetype');font-display:block}
-@font-face{font-family:'f7';src:url(fonts/playfair_display.ttf) format('truetype');font-display:block}
-@font-face{font-family:'f8';src:url(fonts/fredoka.ttf) format('truetype');font-display:block}
-@font-face{font-family:'f9';src:url(fonts/bangers.ttf) format('truetype');font-display:block}
-@font-face{font-family:'f10';src:url(fonts/satisfy.ttf) format('truetype');font-display:block}
-@font-face{font-family:'f11';src:url(fonts/righteous.ttf) format('truetype');font-display:block}
-@font-face{font-family:'f12';src:url(fonts/manrope_extrabold.ttf) format('truetype');font-display:block}
 
 /* Kopf: Druckerstatus am Ring */
 #prnBtn{position:relative}
@@ -284,3 +320,10 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;heigh
 .splash-logo .r3{stroke-width:1.8;animation-delay:.55s}
 .splash-logo .d{fill:var(--warm);transform-origin:77px 36px;animation-delay:.85s}
 .tools{margin:12px 0 6px}
+
+/* Foto bleibt beim Scrollen oben stehen und bleibt bedienbar */
+#stage{position:sticky;top:0;z-index:60;background:var(--bg);padding:8px 0;margin:2px 0 0;box-shadow:0 -80px 0 var(--bg)}
+#stage.stuck{box-shadow:0 -80px 0 var(--bg),0 1px 0 var(--line2)}
+.fgrp{flex-basis:100%;font-size:10.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--mu);margin:10px 0 0}
+.fgrp:first-child{margin-top:0}
+#edFonts{max-height:34vh;overflow-y:auto}

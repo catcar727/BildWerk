@@ -81,16 +81,17 @@ final class Weihnacht {
 
     static int font(int k) {
         switch (k) {
-            case TANNE_U: case NACHT_L: case CREME_R: return 2;   // Schwung
-            case SCHNEE_U: case TANNE_L: return 1;                // Pinsel
-            case ROT_O: case ROT_R: return 5;                     // Retro
-            case NACHT_O: case KERZE_U: case GOLD_A: return 7;    // Elegant
-            case LEBKUCHEN_O: return 8;                           // Rund
-            case ECKE_UL: case GESCHENK_U: return 2;
-            case ECKE_OR: case KUGEL_K: return 5;
-            case MARKT_B: case ADVENT_U: return 7;
-            case POLA_U: return 0;                                // Handschrift
-            default: return 10;                                   // Zart
+            case TANNE_U: case NACHT_L: return 13;                 // Weihnachtsberg
+            case SCHNEE_U: case KUGEL_K: return 14;                // Zuckerstange
+            case ROT_O: case ECKE_OR: return 17;                   // Festtag
+            case GESCHENK_U: case CREME_R: case ECKE_UL: return 23; // Grußkarte
+            case NACHT_O: case GOLD_A: return 18;                  // Kapitell
+            case KERZE_U: case MARKT_B: case ADVENT_U: return 7;   // Elegant
+            case TANNE_L: return 1;                                // Pinsel
+            case ROT_R: return 5;                                  // Retro
+            case LEBKUCHEN_O: return 8;                            // Rund
+            case POLA_U: return 0;                                 // Handschrift
+            default: return 10;                                    // Zart
         }
     }
 

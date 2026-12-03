@@ -5,8 +5,10 @@ import android.graphics.Typeface;
 
 /** Mitgelieferte Schriften (alle Open Font License, inkl. Umlaute). */
 final class Schriften {
-    static final String[] NAMEN = {"Handschrift", "Pinsel", "Schwung", "Marker", "Plakat", "Retro", "Kreide", "Elegant", "Rund", "Comic", "Zart", "Modern", "Klar"};
-    static final String[] DATEIEN = {"caveat_bold", "pacifico", "dancing_script", "permanent_marker", "bebas_neue", "lobster", "amatic_sc", "playfair_display", "fredoka", "bangers", "satisfy", "righteous", "manrope_extrabold"};
+    static final String[] NAMEN = {"Handschrift", "Pinsel", "Schwung", "Marker", "Plakat", "Retro", "Kreide", "Elegant", "Rund", "Comic", "Zart", "Modern", "Klar", "Weihnachtsberg", "Zuckerstange", "Schneegestöber", "Fraktur", "Festtag", "Kapitell", "Märchen", "Prinzessin", "Zauberwald", "Gotisch", "Grußkarte", "Kalligrafie", "Feder", "Paris", "Hauch", "Tusche", "Fünfziger", "Keks", "Brief", "Notizzettel", "Bleistift", "Füller", "Filzstift", "Tafel", "Schreibmaschine", "Western", "Titel", "Stempel", "Spaß", "Poster", "Straße", "Leuchtreklame", "Kirsche", "Schlank", "Weich", "Leicht"};
+    static final String[] DATEIEN = {"caveat_bold", "pacifico", "dancing_script", "permanent_marker", "bebas_neue", "lobster", "amatic_sc", "playfair_display", "fredoka", "bangers", "satisfy", "righteous", "manrope_extrabold", "mountains_of_christmas", "emilys_candy", "snowburst_one", "unifrakturmaguntia", "berkshire_swash", "cinzel_decorative", "henny_penny", "princess_sofia", "mystery_quest", "grenze_gotisch", "great_vibes", "pinyon_script", "allura", "parisienne", "sacramento", "kaushan_script", "yellowtail", "cookie", "courgette", "indie_flower", "shadows_into_light", "kalam", "rock_salt", "fredericka_the_great", "special_elite", "rye", "abril_fatface", "alfa_slab_one", "luckiest_guy", "lilita_one", "bungee", "monoton", "cherry_swash", "oswald", "comfortaa", "quicksand"};
+    /** Gruppe für die Auswahl: W = Weihnachtlich, S = Schreibschrift, H = Handschrift, A = Auffällig, K = Klassisch & klar */
+    static final String GRUPPEN = "HSSHASHKKASAKWWWWWWWWWWSSSSSSSSSHHHHHKAAAAAAAAKKK";
     private static final Typeface[] CACHE = new Typeface[NAMEN.length];
     private static Context app;
 

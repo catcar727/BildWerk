@@ -1,11 +1,11 @@
 {
   "app": "BildWerk",
   "package": "de.hitzler.bildwerk",
-  "version": "1.11",
-  "versionCode": 12,
-  "url": "https://raw.githubusercontent.com/catcar727/BildWerk/main/apk/bildwerk-1.11-release.apk",
-  "size": 588488,
-  "sha256": "68eea84c534e701bf71a4e4eb052b158fd91be5131b25d319da81492142c5170",
+  "version": "1.12",
+  "versionCode": 13,
+  "url": "https://raw.githubusercontent.com/catcar727/BildWerk/main/apk/bildwerk-1.12-release.apk",
+  "size": 2114883,
+  "sha256": "73d946e0cf46fc1ab7ed5084a3351d7d520bfd21cecd6e724cc89bc2794d3f69",
   "date": "2026-12-03",
-  "notes": "Neu: 19 Weihnachtsrahmen in eigener Kategorie – Text unten, oben, links, rechts, in der Ecke oder rundum, dazu Schneekugel, Geschenk, Adventskranz und Weihnachtsmarkt. Das Foto läuft dabei weich in die Rahmenfarbe aus."
+  "notes": "Neu: 36 weitere Schriften (jetzt 49), sortiert nach Gruppen – darunter weihnachtliche wie Weihnachtsberg, Zuckerstange, Schneegestöber und Fraktur. Beim Scrollen bleibt das Foto oben sichtbar und bearbeitbar."
 }

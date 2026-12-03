@@ -7,7 +7,7 @@ Eigene Android-App von Christian Hitzler zum Drucken von Fotos auf dem **Liene P
 - Foto wählen oder aus der Galerie teilen, Auto-Zuschnitt mit Gesichtserkennung, manuell verschieben/zoomen, Füllen oder ganzes Bild
 - 81 gezeichnete Rahmen: Weihnachten (mit weichem Auslauf des Fotos), Elegant, Klassisch, Polaroid, Urlaub, Anlässe, Jahreszeiten, Lustig – Rahmentext in Schrift und Farbe anpassbar
 - 5 Wetter-Rahmen: Wetter zum Aufnahmezeitpunkt (Ort & Zeit aus EXIF oder per Suche, Daten von Open-Meteo)
-- Text-Editor: beliebig viele Texte, 13 Schriften (OFL), 12 Farben, Schatten/Kontur/Banner, Drehung, Ziehen & Zoomen
+- Text-Editor: beliebig viele Texte, 49 Schriften (OFL/Apache, u. a. weihnachtliche), 12 Farben, Schatten/Kontur/Banner, Drehung, Ziehen & Zoomen
 - Teilen (WhatsApp, Mail …) oder in der Galerie speichern – ohne Drucker, in hoher Auflösung
 - Formate 4×6" und 4×7", Kopien, Druckfortschritt (Gelb, Magenta, Cyan, Schutzschicht)
 - Wartung: Druckkopf reinigen, weiterdrucken, Auftrag abbrechen
