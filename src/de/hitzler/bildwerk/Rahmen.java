@@ -26,7 +26,9 @@ final class Rahmen {
             POSTKARTE = 8, STRAND = 9, STEMPEL = 10, FILM = 11, KONFETTI = 12, HERZEN = 13, STERNE = 14, GEBURTSTAG = 15,
             COMIC = 16, RUND = 17, BERGE = 18, WEIHNACHT = 19, WINTER = 20, HERBST = 21, BLUMEN = 22, REGENBOGEN = 23,
             NEON = 24, KREIDE = 25, KLEBEBAND = 26, TICKET = 27, OSTERN = 28, BALLONS = 29, SCHULE = 30, HOCHZEIT = 31, BABY = 32,
-            W_WERK = 33, W_POLA = 34, W_STEMPEL = 35, W_TAGEBUCH = 36, W_MINI = 37;
+            W_WERK = 33, W_POLA = 34, W_STEMPEL = 35, W_TAGEBUCH = 36, W_MINI = 37,
+            SOMMER = 38, HALLOWEEN = 39, SILVESTER = 40, ABSCHLUSS = 41, CAMPING = 42, UNTERWASSER = 43, PALMEN = 44,
+            ZEITUNG = 45, GESUCHT = 46, PIXEL = 47, HOLZ = 48, MUSEUM = 49;
 
     /** Wetter zum Aufnahmezeitpunkt des aktuellen Fotos (null = noch nicht geladen). */
     static Wetter.Info wetter;
@@ -40,6 +42,8 @@ final class Rahmen {
             new Rahmen(SCHWARZ, "Schwarz", "Klassisch"),
             new Rahmen(GOLD, "Goldlinie", "Klassisch"),
             new Rahmen(RUND, "Abgerundet", "Klassisch"),
+            new Rahmen(HOLZ, "Holzrahmen", "Klassisch"),
+            new Rahmen(MUSEUM, "Museum", "Klassisch"),
             new Rahmen(POLAROID, "Polaroid", "Polaroid"),
             new Rahmen(POLA_MINT, "Polaroid Mint", "Polaroid"),
             new Rahmen(POLA_ROSA, "Polaroid Rosé", "Polaroid"),
@@ -49,6 +53,9 @@ final class Rahmen {
             new Rahmen(STEMPEL, "Reisestempel", "Urlaub"),
             new Rahmen(TICKET, "Bordkarte", "Urlaub"),
             new Rahmen(FILM, "Filmstreifen", "Urlaub"),
+            new Rahmen(PALMEN, "Palmen", "Urlaub"),
+            new Rahmen(UNTERWASSER, "Unterwasser", "Urlaub"),
+            new Rahmen(CAMPING, "Camping", "Urlaub"),
             new Rahmen(GEBURTSTAG, "Geburtstag", "Anlässe"),
             new Rahmen(BALLONS, "Luftballons", "Anlässe"),
             new Rahmen(WEIHNACHT, "Weihnachten", "Anlässe"),
@@ -56,12 +63,16 @@ final class Rahmen {
             new Rahmen(HOCHZEIT, "Hochzeit", "Anlässe"),
             new Rahmen(BABY, "Baby", "Anlässe"),
             new Rahmen(SCHULE, "Schulstart", "Anlässe"),
+            new Rahmen(ABSCHLUSS, "Abschluss", "Anlässe"),
+            new Rahmen(HALLOWEEN, "Halloween", "Anlässe"),
+            new Rahmen(SILVESTER, "Silvester", "Anlässe"),
             new Rahmen(W_WERK, "WetterWerk", "Wetter"),
             new Rahmen(W_POLA, "Wetter-Polaroid", "Wetter"),
             new Rahmen(W_TAGEBUCH, "Reisetagebuch", "Wetter"),
             new Rahmen(W_STEMPEL, "Wetter-Plakette", "Wetter"),
             new Rahmen(W_MINI, "Wetter schlicht", "Wetter"),
             new Rahmen(BLUMEN, "Frühling", "Jahreszeiten"),
+            new Rahmen(SOMMER, "Sommer", "Jahreszeiten"),
             new Rahmen(HERBST, "Herbst", "Jahreszeiten"),
             new Rahmen(WINTER, "Winter", "Jahreszeiten"),
             new Rahmen(KONFETTI, "Konfetti", "Lustig"),
@@ -72,6 +83,9 @@ final class Rahmen {
             new Rahmen(NEON, "Neon", "Lustig"),
             new Rahmen(KREIDE, "Kreidetafel", "Lustig"),
             new Rahmen(KLEBEBAND, "Klebeband", "Lustig"),
+            new Rahmen(ZEITUNG, "Zeitung", "Lustig"),
+            new Rahmen(GESUCHT, "Gesucht", "Lustig"),
+            new Rahmen(PIXEL, "Pixel", "Lustig"),
     };
 
     static Rahmen byKind(int k) { for (Rahmen r : ALLE) if (r.kind == k) return r; return ALLE[0]; }
@@ -90,7 +104,8 @@ final class Rahmen {
             case POLAROID: case POLA_MINT: case POLA_ROSA: case POSTKARTE: case STRAND: case BERGE:
             case STEMPEL: case GEBURTSTAG: case COMIC: case WEIHNACHT: case KREIDE: case TICKET: case OSTERN:
             case BALLONS: case SCHULE: case HOCHZEIT: case BABY:
-            case W_WERK: case W_POLA: case W_STEMPEL: case W_TAGEBUCH: case W_MINI: return true;
+            case W_WERK: case W_POLA: case W_STEMPEL: case W_TAGEBUCH: case W_MINI:
+            case SOMMER: case HALLOWEEN: case SILVESTER: case ABSCHLUSS: case CAMPING: case PALMEN: case ZEITUNG: case GESUCHT: case MUSEUM: return true;
             default: return false;
         }
     }
@@ -115,6 +130,15 @@ final class Rahmen {
             case SCHULE: return "Mein erster Schultag";
             case HOCHZEIT: return "Just Married";
             case BABY: return "Willkommen, kleiner Schatz";
+            case SOMMER: return "Sommer " + y;
+            case HALLOWEEN: return "Happy Halloween";
+            case SILVESTER: return "Frohes neues Jahr " + (c.get(Calendar.MONTH) == Calendar.DECEMBER ? y + 1 : y);
+            case ABSCHLUSS: return "Geschafft!";
+            case CAMPING: return "Abenteuer " + y;
+            case PALMEN: return "Aloha!";
+            case ZEITUNG: return "Sensation im Urlaub!";
+            case GESUCHT: return "Die Urlaubsbande";
+            case MUSEUM: return "Meisterwerk, " + y;
             case W_WERK: case W_POLA: case W_STEMPEL: case W_TAGEBUCH: case W_MINI:
                 return wetter != null && wetter.ort != null && !wetter.ort.isEmpty() ? wetter.ort : "Ort";
             default: return "";
@@ -157,6 +181,13 @@ final class Rahmen {
             case W_STEMPEL: return inset(w, h, 5 * u, 5 * u, 5 * u, 5 * u);
             case W_TAGEBUCH: return inset(w, h, 7 * u, 7 * u, 7 * u, 27 * u);
             case W_MINI: return inset(w, h, 5 * u, 5 * u, 5 * u, 14 * u);
+            case SOMMER: case ABSCHLUSS: case CAMPING: case PALMEN: return inset(w, h, 7 * u, 7 * u, 7 * u, 24 * u);
+            case HALLOWEEN: case SILVESTER: return inset(w, h, 7 * u, 7 * u, 7 * u, 23 * u);
+            case UNTERWASSER: case PIXEL: return inset(w, h, 8 * u, 8 * u, 8 * u, 8 * u);
+            case ZEITUNG: return inset(w, h, 6 * u, 30 * u, 6 * u, 16 * u);
+            case GESUCHT: return inset(w, h, 10 * u, 25 * u, 10 * u, 27 * u);
+            case HOLZ: return inset(w, h, 9 * u, 9 * u, 9 * u, 9 * u);
+            case MUSEUM: return inset(w, h, 16 * u, 16 * u, 16 * u, 20 * u);
             default: return new RectF(0, 0, w, h);
         }
     }
@@ -192,6 +223,18 @@ final class Rahmen {
             case BABY: bg = 0xFFEAF3FB; break;
             case W_POLA: bg = 0xFFFBFAF6; break;
             case W_TAGEBUCH: bg = 0xFFF5EEDC; break;
+            case SOMMER: bg = 0xFFFFE9A8; break;
+            case HALLOWEEN: bg = 0xFF1C1424; break;
+            case SILVESTER: bg = 0xFF0E1430; break;
+            case ABSCHLUSS: bg = 0xFFF3F0FA; break;
+            case CAMPING: bg = 0xFF22303A; break;
+            case UNTERWASSER: bg = 0xFF0E6A9A; break;
+            case PALMEN: bg = 0xFFFFF3E0; break;
+            case ZEITUNG: bg = 0xFFF2EEE6; break;
+            case GESUCHT: bg = 0xFFE9D3A6; break;
+            case PIXEL: bg = 0xFF2B2140; break;
+            case HOLZ: bg = 0xFF8B5A2B; break;
+            case MUSEUM: bg = 0xFF7A5A1E; break;
             default: bg = Color.WHITE;
         }
         c.drawColor(bg);
@@ -249,6 +292,72 @@ final class Rahmen {
                 p.setColor(cols[r.nextInt(cols.length)]); c.drawCircle(x, y, 0.7f * u, p);
             }
         }
+        if (kind == UNTERWASSER) {
+            Paint g = new Paint();
+            g.setShader(new android.graphics.LinearGradient(0, 0, 0, h, 0xFF2FA4D4, 0xFF08405F, android.graphics.Shader.TileMode.CLAMP));
+            c.drawRect(0, 0, w, h, g);
+        }
+        if (kind == GESUCHT) {
+            Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);
+            g.setStyle(Paint.Style.STROKE);
+            for (int i = 0; i < 6; i++) { g.setColor(((0x22 - i * 4) << 24) | 0x5A3A12); g.setStrokeWidth(2.5f * u); c.drawRect(i * 1.2f * u, i * 1.2f * u, w - i * 1.2f * u, h - i * 1.2f * u, g); }
+            Random r = new Random(6);
+            p.setColor(0x115A3A12);
+            for (int i = 0; i < 26; i++) c.drawCircle(r.nextFloat() * w, r.nextFloat() * h, (1 + r.nextFloat() * 5) * u, p);
+        }
+        if (kind == HOLZ) {
+            Random r = new Random(2);
+            Paint gr = new Paint(Paint.ANTI_ALIAS_FLAG);
+            gr.setStyle(Paint.Style.STROKE); gr.setStrokeWidth(0.35f * u);
+            for (int i = 0; i < 70; i++) {
+                gr.setColor(r.nextBoolean() ? 0x335A3410 : 0x22C08A50);
+                float y = r.nextFloat() * h;
+                Path g = new Path();
+                g.moveTo(0, y);
+                for (float x = 0; x < w; x += 8 * u) g.rQuadTo(4 * u, (r.nextFloat() - 0.5f) * 1.6f * u, 8 * u, 0);
+                c.drawPath(g, gr);
+            }
+            for (int i = 0; i < 70; i++) {
+                gr.setColor(r.nextBoolean() ? 0x335A3410 : 0x22C08A50);
+                float x = r.nextFloat() * w;
+                Path g = new Path();
+                g.moveTo(x, 0);
+                float cx = x;
+                for (float y = 0; y < h; y += 8 * u) { g.quadTo(cx + (r.nextFloat() - 0.5f) * 1.6f * u, y + 4 * u, cx, y + 8 * u); }
+                c.save();
+                Path side = new Path();
+                side.moveTo(0, 0); side.lineTo(9 * u, 9 * u); side.lineTo(9 * u, h - 9 * u); side.lineTo(0, h); side.close();
+                side.moveTo(w, 0); side.lineTo(w - 9 * u, 9 * u); side.lineTo(w - 9 * u, h - 9 * u); side.lineTo(w, h); side.close();
+                c.clipPath(side);
+                p.setColor(0xFF8B5A2B);
+                if (i == 0) c.drawRect(0, 0, w, h, p);
+                c.drawPath(g, gr);
+                c.restore();
+            }
+        }
+        if (kind == MUSEUM) {
+            int[] bands = {0xFF5E4314, 0xFFC9A646, 0xFFE8CC6E, 0xFFB08D2E, 0xFF6E5018};
+            float[] widths = {2.2f, 2.8f, 1.6f, 2.4f, 1.2f};
+            float off = 0;
+            for (int i = 0; i < bands.length; i++) {
+                p.setColor(bands[i]);
+                c.drawRect(off * u, off * u, w - off * u, h - off * u, p);
+                off += widths[i];
+            }
+            p.setColor(0xFFFBF8F0);
+            c.drawRect(off * u, off * u, w - off * u, h - off * u, p);
+            Paint orn = new Paint(Paint.ANTI_ALIAS_FLAG);
+            orn.setColor(0xFFF3DD8A);
+            float[][] cs = {{3.2f * u, 3.2f * u}, {w - 3.2f * u, 3.2f * u}, {3.2f * u, h - 3.2f * u}, {w - 3.2f * u, h - 3.2f * u}};
+            for (float[] q : cs) { c.drawCircle(q[0], q[1], 2.4f * u, orn); }
+            orn.setColor(0xFF8A6A20);
+            for (float[] q : cs) { c.drawCircle(q[0], q[1], 1.1f * u, orn); }
+        }
+        if (kind == ZEITUNG) {
+            Random r = new Random(19);
+            p.setColor(0x08000000);
+            for (int i = 0; i < 300; i++) c.drawCircle(r.nextFloat() * w, r.nextFloat() * h, 0.25f * u, p);
+        }
         if (kind == TICKET) {
             p.setColor(0xFF1E3A6B);
             c.drawRect(0, 0, w, 3 * u, p);
@@ -267,7 +376,11 @@ final class Rahmen {
     int defaultFont() {
         switch (kind) {
             case WEIHNACHT: case HOCHZEIT: return 2;
-            case W_TAGEBUCH: return 7;
+            case W_TAGEBUCH: case ABSCHLUSS: case MUSEUM: return 7;
+            case SOMMER: case PALMEN: return 1;
+            case HALLOWEEN: return 5;
+            case SILVESTER: return 2;
+            case ZEITUNG: case GESUCHT: return 4;
             case W_WERK: case W_STEMPEL: case W_MINI: return 12;
             case KREIDE: return 6;
             case TICKET: return 4;
@@ -640,6 +753,213 @@ final class Rahmen {
                 caption(c, t, w / 2f, win.bottom + (h - win.bottom) * 0.5f, w - 26 * u, 9.5f * u, 0xFF5B7FA6, Schriften.get(defaultFont()), p);
                 break;
             }
+            case SOMMER: {
+                // Sonne oben rechts
+                float sx = w - 6 * u, sy = 6 * u, sr = 7 * u;
+                p.setColor(0xFFFFB020);
+                c.drawCircle(sx, sy, sr, p);
+                s.setColor(0xFFFFB020); s.setStrokeWidth(1.1f * u); s.setStrokeCap(Paint.Cap.ROUND);
+                for (int i = 0; i < 12; i++) {
+                    double a = Math.PI * 2 * i / 12;
+                    c.drawLine(sx + (float) Math.cos(a) * sr * 1.3f, sy + (float) Math.sin(a) * sr * 1.3f, sx + (float) Math.cos(a) * sr * 1.75f, sy + (float) Math.sin(a) * sr * 1.75f, s);
+                }
+                float base = h - 3 * u;
+                iceCream(c, 10 * u, base, 7 * u, u);
+                melon(c, w - 12 * u, base - 0.5f * u, 9 * u, u);
+                caption(c, t, w / 2f, win.bottom + (h - win.bottom) * 0.52f, w - 44 * u, 11 * u, 0xFFE8662B, Schriften.get(defaultFont()), p);
+                break;
+            }
+            case HALLOWEEN: {
+                pumpkin(c, 10 * u, h - 6.5f * u, 6 * u, u);
+                pumpkin(c, w - 10 * u, h - 6 * u, 5.2f * u, u);
+                p.setColor(0xFFF3E6B8);
+                c.drawCircle(w * 0.4f, 3.6f * u, 2.6f * u, p);
+                p.setColor(0xFF8E7BA8);
+                bat(c, 12 * u, 3.6f * u, 5 * u, p);
+                bat(c, w * 0.62f, 3.2f * u, 4 * u, p);
+                bat(c, w - 10 * u, 4 * u, 4.6f * u, p);
+                caption(c, t, w / 2f, win.bottom + (h - win.bottom) * 0.52f, w - 42 * u, 10.5f * u, 0xFFFF8A1E, Schriften.get(defaultFont()), p);
+                break;
+            }
+            case SILVESTER: {
+                Random r = new Random(40);
+                int[] cols = {0xFFFFD166, 0xFFEF476F, 0xFF06D6A0, 0xFF4CC9F0, 0xFFF8F9FA, 0xFFB5179E};
+                RectF txt = new RectF(w * 0.08f, win.bottom + 2 * u, w * 0.92f, h - 2 * u);
+                for (int i = 0; i < 9; i++) {
+                    float[] pt = edgePoint(r, w, h, win, u, txt);
+                    firework(c, pt[0], pt[1], (3 + r.nextFloat() * 3.5f) * u, cols[r.nextInt(cols.length)], u);
+                }
+                p.setColor(0xFFE8C34A);
+                for (int i = 0; i < 16; i++) { float[] pt = edgePoint(r, w, h, win, u, txt); star(c, pt[0], pt[1], (0.6f + r.nextFloat()) * u, p); }
+                caption(c, t, w / 2f, win.bottom + (h - win.bottom) * 0.52f, w - 14 * u, 10.5f * u, 0xFFF4D27A, Schriften.get(defaultFont()), p);
+                break;
+            }
+            case ABSCHLUSS: {
+                hat(c, win.left + 3 * u, win.top + 1 * u, 9 * u, u);
+                p.setColor(0xFFC9A646);
+                star(c, w - 9 * u, win.bottom + 8 * u, 2.2f * u, p);
+                star(c, 9 * u, win.bottom + 8 * u, 2.2f * u, p);
+                s.setColor(0xFF2D3A6B); s.setStrokeWidth(0.4f * u);
+                c.drawLine(w * 0.3f, h - 5 * u, w * 0.7f, h - 5 * u, s);
+                caption(c, t, w / 2f, win.bottom + (h - 5 * u - win.bottom) * 0.5f, w - 30 * u, 11 * u, 0xFF2D3A6B, Schriften.get(defaultFont()), p);
+                break;
+            }
+            case CAMPING: {
+                Random r = new Random(42);
+                p.setColor(0xCCFFFFFF);
+                for (int i = 0; i < 40; i++) { float[] pt = edgePoint(r, w, win.bottom, win, u, null); c.drawCircle(pt[0], pt[1], (0.15f + r.nextFloat() * 0.35f) * u, p); }
+                p.setColor(0xFFF1E3A6);
+                Path moon = new Path();
+                moon.addCircle(w - 7 * u, 4.6f * u, 2.8f * u, Path.Direction.CW);
+                Path cut = new Path();
+                cut.addCircle(w - 5.6f * u, 3.8f * u, 2.4f * u, Path.Direction.CW);
+                moon.op(cut, Path.Op.DIFFERENCE);
+                c.drawPath(moon, p);
+                float base = h;
+                tree(c, 4 * u, base, 7 * u, 16 * u, 0xFF1F4D3A);
+                tree(c, 10 * u, base, 5 * u, 11 * u, 0xFF2A6049);
+                tree(c, w - 4 * u, base, 7 * u, 17 * u, 0xFF1F4D3A);
+                tree(c, w - 10.5f * u, base, 5 * u, 12 * u, 0xFF2A6049);
+                // Zelt
+                Path tent = new Path();
+                float tx = w - 25 * u;
+                tent.moveTo(tx - 9 * u, base - 0.5f * u); tent.lineTo(tx, base - 13 * u); tent.lineTo(tx + 9 * u, base - 0.5f * u); tent.close();
+                p.setColor(0xFFE8862B); c.drawPath(tent, p);
+                Path door = new Path();
+                door.moveTo(tx - 2.8f * u, base - 0.5f * u); door.lineTo(tx, base - 7.5f * u); door.lineTo(tx + 2.8f * u, base - 0.5f * u); door.close();
+                p.setColor(0xFF7A3E12); c.drawPath(door, p);
+                // Lagerfeuer
+                float fx = 21 * u;
+                Paint lg = new Paint(Paint.ANTI_ALIAS_FLAG);
+                lg.setColor(0xFF6B4423);
+                c.save(); c.rotate(18, fx, base - 1 * u); c.drawRect(fx - 4 * u, base - 1.8f * u, fx + 4 * u, base - 0.6f * u, lg); c.restore();
+                c.save(); c.rotate(-18, fx, base - 1 * u); c.drawRect(fx - 4 * u, base - 1.8f * u, fx + 4 * u, base - 0.6f * u, lg); c.restore();
+                p.setColor(0xFFFF9F1C);
+                Path fl = new Path();
+                fl.moveTo(fx - 2.6f * u, base - 1.5f * u); fl.quadTo(fx - 3 * u, base - 5.5f * u, fx, base - 8.5f * u); fl.quadTo(fx + 3 * u, base - 5.5f * u, fx + 2.6f * u, base - 1.5f * u); fl.close();
+                c.drawPath(fl, p);
+                p.setColor(0xFFFFE066);
+                Path f2 = new Path();
+                f2.moveTo(fx - 1.2f * u, base - 1.6f * u); f2.quadTo(fx - 1.4f * u, base - 3.8f * u, fx, base - 5.4f * u); f2.quadTo(fx + 1.4f * u, base - 3.8f * u, fx + 1.2f * u, base - 1.6f * u); f2.close();
+                c.drawPath(f2, p);
+                caption(c, t, w / 2f, win.bottom + (h - win.bottom) * 0.36f, w - 30 * u, 9.5f * u, 0xFFF4E3B0, Schriften.get(defaultFont()), p);
+                break;
+            }
+            case UNTERWASSER: {
+                Random r = new Random(43);
+                Paint bb = new Paint(Paint.ANTI_ALIAS_FLAG);
+                bb.setStyle(Paint.Style.STROKE); bb.setColor(0xAAFFFFFF);
+                for (int i = 0; i < 40; i++) {
+                    float[] pt = edgePoint(r, w, h, win, u, null);
+                    float br = (0.5f + r.nextFloat() * 1.4f) * u;
+                    bb.setStrokeWidth(br * 0.22f);
+                    c.drawCircle(pt[0], pt[1], br, bb);
+                }
+                int[] fc = {0xFFFF8C42, 0xFFFFD23F, 0xFFEE4266, 0xFF3BCEAC};
+                for (int i = 0; i < 7; i++) {
+                    float[] pt = edgePoint(r, w, h * 0.85f, win, u, null);
+                    fish(c, pt[0], pt[1], (3 + r.nextFloat() * 2f) * u, fc[r.nextInt(fc.length)], r.nextBoolean(), p);
+                }
+                seaweed(c, 3 * u, h, 14 * u, u);
+                seaweed(c, 6.5f * u, h, 10 * u, u);
+                seaweed(c, w - 4 * u, h, 15 * u, u);
+                break;
+            }
+            case PALMEN: {
+                palmLeaves(c, 0, 0, 22 * u, 1, u);
+                palmLeaves(c, w, 0, 22 * u, -1, u);
+                flower(c, 12 * u, h - 7 * u, 3.2f * u, 0xFFE2577A, p);
+                flower(c, w - 12 * u, h - 7 * u, 3.2f * u, 0xFFFF8C42, p);
+                flower(c, w - 18 * u, h - 4 * u, 2.2f * u, 0xFFE2577A, p);
+                caption(c, t, w / 2f, win.bottom + (h - win.bottom) * 0.5f, w - 46 * u, 12 * u, 0xFFE2577A, Schriften.get(defaultFont()), p);
+                break;
+            }
+            case ZEITUNG: {
+                Paint mh = new Paint(Paint.ANTI_ALIAS_FLAG);
+                mh.setTypeface(Schriften.get(7)); mh.setColor(0xFF1E1E1E); mh.setTextSize(9 * u); mh.setTextAlign(Paint.Align.CENTER);
+                fit(mh, "Der Tageskurier", w - 14 * u);
+                c.drawText("Der Tageskurier", w / 2f, 11 * u, mh);
+                Paint ln = new Paint(Paint.ANTI_ALIAS_FLAG);
+                ln.setColor(0xFF1E1E1E); ln.setStrokeWidth(0.5f * u);
+                c.drawLine(6 * u, 13.6f * u, w - 6 * u, 13.6f * u, ln);
+                ln.setStrokeWidth(0.2f * u);
+                c.drawLine(6 * u, 14.6f * u, w - 6 * u, 14.6f * u, ln);
+                Paint sm = new Paint(Paint.ANTI_ALIAS_FLAG);
+                sm.setTypeface(REG); sm.setColor(0xFF444444); sm.setTextSize(2.6f * u);
+                String dat = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("EEEE, d. MMMM yyyy", Locale.GERMANY));
+                c.drawText("Ausgabe Nr. 1  ·  " + dat, 6 * u, 17.6f * u, sm);
+                sm.setTextAlign(Paint.Align.RIGHT);
+                c.drawText("1,50 €", w - 6 * u, 17.6f * u, sm);
+                sm.setTextAlign(Paint.Align.LEFT);
+                caption(c, t.toUpperCase(Locale.GERMANY), w / 2f, 24 * u, w - 12 * u, 8 * u, 0xFF111111, Schriften.get(defaultFont()), p);
+                // Textspalten
+                p.setColor(0x33000000);
+                float colW = (w - 12 * u - 4 * u) / 3f;
+                Random r = new Random(5);
+                for (int col = 0; col < 3; col++) {
+                    float x0 = 6 * u + col * (colW + 2 * u);
+                    for (float y = win.bottom + 3 * u; y < h - 3 * u; y += 1.8f * u) {
+                        float lw = colW * (0.7f + r.nextFloat() * 0.3f);
+                        c.drawRect(x0, y, x0 + lw, y + 0.7f * u, p);
+                    }
+                }
+                break;
+            }
+            case GESUCHT: {
+                Paint hd = new Paint(Paint.ANTI_ALIAS_FLAG);
+                hd.setTypeface(Schriften.get(4)); hd.setColor(0xFF4A2C0E); hd.setTextSize(17 * u); hd.setTextAlign(Paint.Align.CENTER);
+                fit(hd, "GESUCHT", w - 16 * u);
+                Paint.FontMetrics fm = hd.getFontMetrics();
+                c.drawText("GESUCHT", w / 2f, 13 * u - (fm.ascent + fm.descent) / 2f, hd);
+                Paint sub = new Paint(Paint.ANTI_ALIAS_FLAG);
+                sub.setTypeface(Schriften.get(7)); sub.setColor(0xFF6B4A22); sub.setTextSize(3.6f * u); sub.setTextAlign(Paint.Align.CENTER);
+                c.drawText("— lebendig & gut gelaunt —", w / 2f, 22 * u, sub);
+                s.setColor(0xFF4A2C0E); s.setStrokeWidth(0.6f * u);
+                c.drawRect(win, s);
+                caption(c, t.toUpperCase(Locale.GERMANY), w / 2f, win.bottom + 8 * u, w - 20 * u, 8 * u, 0xFF4A2C0E, Schriften.get(defaultFont()), p);
+                sub.setTextSize(4.2f * u);
+                c.drawText("Belohnung: 1 Kugel Eis", w / 2f, win.bottom + 16.5f * u, sub);
+                p.setColor(0xFF9A9A9A);
+                c.drawCircle(w / 2f, 2.6f * u, 1.1f * u, p);
+                break;
+            }
+            case PIXEL: {
+                Random r = new Random(47);
+                int[] pal = {0xFFFF6B9D, 0xFFFFD93B, 0xFF4ECDC4, 0xFF7C5CFF, 0xFFFF8C42, 0xFF6CC56C};
+                float px = 2.6f * u;
+                for (float y = 0; y < h; y += px) for (float x = 0; x < w; x += px) {
+                    boolean border = x < win.left - px * 0.3f || x > win.right - px * 0.7f || y < win.top - px * 0.3f || y > win.bottom - px * 0.7f;
+                    if (!border) continue;
+                    if (r.nextInt(3) == 0) continue;
+                    p.setColor(pal[r.nextInt(pal.length)]);
+                    c.drawRect(x + 0.2f * u, y + 0.2f * u, x + px - 0.2f * u, y + px - 0.2f * u, p);
+                }
+                s.setColor(Color.WHITE); s.setStrokeWidth(0.8f * u);
+                c.drawRect(win, s);
+                break;
+            }
+            case HOLZ: {
+                Paint ln = new Paint(Paint.ANTI_ALIAS_FLAG);
+                ln.setStyle(Paint.Style.STROKE); ln.setStrokeWidth(0.35f * u); ln.setColor(0x665A3410);
+                c.drawLine(0, 0, win.left, win.top, ln); c.drawLine(w, 0, win.right, win.top, ln);
+                c.drawLine(0, h, win.left, win.bottom, ln); c.drawLine(w, h, win.right, win.bottom, ln);
+                ln.setColor(0x55FFE0B0); ln.setStrokeWidth(0.5f * u);
+                c.drawRect(0.4f * u, 0.4f * u, w - 0.4f * u, h - 0.4f * u, ln);
+                ln.setColor(0xFF4A2C0E); ln.setStrokeWidth(0.8f * u);
+                c.drawRect(win, ln);
+                break;
+            }
+            case MUSEUM: {
+                float pw = Math.min(w * 0.62f, 52 * u), ph = 7.5f * u, px = (w - pw) / 2f, py = win.bottom + (h - 9 * u - win.bottom - ph) / 2f + 1 * u;
+                Paint pl = new Paint();
+                pl.setShader(new android.graphics.LinearGradient(0, py, 0, py + ph, 0xFFE9D27E, 0xFFB08D2E, android.graphics.Shader.TileMode.CLAMP));
+                c.drawRoundRect(new RectF(px, py, px + pw, py + ph), 0.8f * u, 0.8f * u, pl);
+                p.setColor(0xFF7A5A1E);
+                c.drawCircle(px + 1.6f * u, py + ph / 2, 0.5f * u, p);
+                c.drawCircle(px + pw - 1.6f * u, py + ph / 2, 0.5f * u, p);
+                caption(c, t, w / 2f, py + ph / 2f, pw - 6 * u, 3.8f * u, 0xFF3D2A08, Schriften.get(defaultFont()), p);
+                break;
+            }
             case W_WERK: {
                 Wetter.Info we = wetter;
                 // dunkler Verlauf unten für Lesbarkeit
@@ -764,6 +1084,158 @@ final class Rahmen {
                 break;
             }
             default: break;
+        }
+    }
+
+    static void iceCream(Canvas c, float x, float base, float r, float u) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        Path cone = new Path();
+        cone.moveTo(x - r * 0.7f, base - r * 1.6f); cone.lineTo(x + r * 0.7f, base - r * 1.6f); cone.lineTo(x, base); cone.close();
+        p.setColor(0xFFE3A857); c.drawPath(cone, p);
+        Paint g = new Paint(Paint.ANTI_ALIAS_FLAG);
+        g.setStyle(Paint.Style.STROKE); g.setColor(0x88A0682A); g.setStrokeWidth(0.3f * u);
+        c.save(); c.clipPath(cone);
+        for (float k = -r * 2; k < r * 2; k += r * 0.45f) { c.drawLine(x + k, base - r * 1.6f, x + k + r, base, g); c.drawLine(x + k, base - r * 1.6f, x + k - r, base, g); }
+        c.restore();
+        p.setColor(0xFF9DE0C8); c.drawCircle(x - r * 0.3f, base - r * 1.85f, r * 0.55f, p);
+        p.setColor(0xFFF7A1B5); c.drawCircle(x + r * 0.3f, base - r * 2.05f, r * 0.58f, p);
+        p.setColor(0xFFE8505B); c.drawCircle(x + r * 0.35f, base - r * 2.65f, r * 0.16f, p);
+    }
+
+    static void melon(Canvas c, float x, float y, float r, float u) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        RectF o = new RectF(x - r, y - r, x + r, y + r);
+        p.setColor(0xFF3E9B4F); c.drawArc(o, 180, 180, true, p);
+        o.inset(r * 0.12f, r * 0.12f);
+        p.setColor(0xFFEFF7D9); c.drawArc(o, 180, 180, true, p);
+        o.inset(r * 0.06f, r * 0.06f);
+        p.setColor(0xFFF0505F); c.drawArc(o, 180, 180, true, p);
+        p.setColor(0xFF2B2B2B);
+        for (int i = 0; i < 5; i++) { double a = Math.PI + Math.PI * (i + 0.5) / 5; c.drawCircle(x + (float) Math.cos(a) * r * 0.5f, y + (float) Math.sin(a) * r * 0.5f, r * 0.06f, p); }
+    }
+
+    static void pumpkin(Canvas c, float x, float y, float r, float u) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(0xFF4E7A2A); c.drawRect(x - r * 0.12f, y - r * 1.05f, x + r * 0.12f, y - r * 0.7f, p);
+        p.setColor(0xFFE8731E);
+        c.drawOval(new RectF(x - r * 1.1f, y - r * 0.8f, x - r * 0.1f, y + r * 0.8f), p);
+        c.drawOval(new RectF(x + r * 0.1f, y - r * 0.8f, x + r * 1.1f, y + r * 0.8f), p);
+        p.setColor(0xFFF68A2E);
+        c.drawOval(new RectF(x - r * 0.6f, y - r * 0.85f, x + r * 0.6f, y + r * 0.85f), p);
+        p.setColor(0xFFFFE066);
+        Path e = new Path();
+        e.moveTo(x - r * 0.5f, y - r * 0.1f); e.lineTo(x - r * 0.3f, y - r * 0.4f); e.lineTo(x - r * 0.1f, y - r * 0.1f); e.close();
+        e.moveTo(x + r * 0.5f, y - r * 0.1f); e.lineTo(x + r * 0.3f, y - r * 0.4f); e.lineTo(x + r * 0.1f, y - r * 0.1f); e.close();
+        c.drawPath(e, p);
+        Path m = new Path();
+        m.moveTo(x - r * 0.55f, y + r * 0.2f);
+        m.lineTo(x - r * 0.3f, y + r * 0.35f); m.lineTo(x - r * 0.15f, y + r * 0.22f); m.lineTo(x, y + r * 0.38f);
+        m.lineTo(x + r * 0.15f, y + r * 0.22f); m.lineTo(x + r * 0.3f, y + r * 0.35f); m.lineTo(x + r * 0.55f, y + r * 0.2f);
+        m.lineTo(x + r * 0.3f, y + r * 0.55f); m.lineTo(x - r * 0.3f, y + r * 0.55f); m.close();
+        c.drawPath(m, p);
+    }
+
+    static void bat(Canvas c, float x, float y, float r, Paint p) {
+        Path b = new Path();
+        b.moveTo(x, y - r * 0.15f);
+        b.quadTo(x - r * 0.4f, y - r * 0.6f, x - r, y - r * 0.3f);
+        b.quadTo(x - r * 0.75f, y, x - r * 0.85f, y + r * 0.25f);
+        b.quadTo(x - r * 0.55f, y + r * 0.05f, x - r * 0.4f, y + r * 0.3f);
+        b.quadTo(x - r * 0.2f, y + r * 0.1f, x, y + r * 0.35f);
+        b.quadTo(x + r * 0.2f, y + r * 0.1f, x + r * 0.4f, y + r * 0.3f);
+        b.quadTo(x + r * 0.55f, y + r * 0.05f, x + r * 0.85f, y + r * 0.25f);
+        b.quadTo(x + r * 0.75f, y, x + r, y - r * 0.3f);
+        b.quadTo(x + r * 0.4f, y - r * 0.6f, x, y - r * 0.15f);
+        b.close();
+        c.drawPath(b, p);
+    }
+
+    static void firework(Canvas c, float x, float y, float r, int col, float u) {
+        Paint s = new Paint(Paint.ANTI_ALIAS_FLAG);
+        s.setStyle(Paint.Style.STROKE); s.setStrokeCap(Paint.Cap.ROUND); s.setColor(col); s.setStrokeWidth(0.35f * u);
+        Paint d = new Paint(Paint.ANTI_ALIAS_FLAG);
+        d.setColor(col);
+        for (int i = 0; i < 14; i++) {
+            double a = Math.PI * 2 * i / 14;
+            float cs = (float) Math.cos(a), sn = (float) Math.sin(a);
+            c.drawLine(x + cs * r * 0.25f, y + sn * r * 0.25f, x + cs * r * 0.8f, y + sn * r * 0.8f, s);
+            c.drawCircle(x + cs * r, y + sn * r, 0.35f * u, d);
+        }
+    }
+
+    static void hat(Canvas c, float x, float y, float r, float u) {
+        c.save();
+        c.rotate(-14, x, y);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(0xFF1E2A4A);
+        Path top = new Path();
+        top.moveTo(x - r, y); top.lineTo(x, y - r * 0.45f); top.lineTo(x + r, y); top.lineTo(x, y + r * 0.45f); top.close();
+        c.drawPath(top, p);
+        c.drawRect(x - r * 0.55f, y + r * 0.15f, x + r * 0.55f, y + r * 0.6f, p);
+        Paint t = new Paint(Paint.ANTI_ALIAS_FLAG);
+        t.setStyle(Paint.Style.STROKE); t.setColor(0xFFE8C34A); t.setStrokeWidth(0.45f * u);
+        c.drawLine(x, y, x + r * 0.8f, y + r * 0.25f, t);
+        c.drawLine(x + r * 0.8f, y + r * 0.25f, x + r * 0.8f, y + r * 0.8f, t);
+        p.setColor(0xFFE8C34A);
+        c.drawCircle(x + r * 0.8f, y + r * 0.85f, 0.7f * u, p);
+        c.restore();
+    }
+
+    static void tree(Canvas c, float x, float base, float hw, float hh, int col) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setColor(col);
+        for (int k = 0; k < 3; k++) {
+            float top = base - hh + k * hh * 0.25f, bot = base - hh * 0.35f + k * hh * 0.22f, wd = hw * (0.6f + k * 0.2f);
+            Path t = new Path();
+            t.moveTo(x, top); t.lineTo(x + wd, bot); t.lineTo(x - wd, bot); t.close();
+            c.drawPath(t, p);
+        }
+    }
+
+    static void fish(Canvas c, float x, float y, float r, int col, boolean left, Paint p) {
+        c.save();
+        if (left) c.rotate(180, x, y);
+        p.setColor(col);
+        c.drawOval(new RectF(x - r, y - r * 0.55f, x + r * 0.6f, y + r * 0.55f), p);
+        Path tail = new Path();
+        tail.moveTo(x - r * 0.8f, y); tail.lineTo(x - r * 1.5f, y - r * 0.5f); tail.lineTo(x - r * 1.5f, y + r * 0.5f); tail.close();
+        c.drawPath(tail, p);
+        p.setColor(Color.WHITE);
+        c.drawCircle(x + r * 0.25f, y - r * 0.12f, r * 0.14f, p);
+        p.setColor(0xFF222222);
+        c.drawCircle(x + r * 0.28f, y - r * 0.12f, r * 0.07f, p);
+        c.restore();
+    }
+
+    static void seaweed(Canvas c, float x, float base, float hh, float u) {
+        Paint s = new Paint(Paint.ANTI_ALIAS_FLAG);
+        s.setStyle(Paint.Style.STROKE); s.setStrokeCap(Paint.Cap.ROUND); s.setColor(0xFF3BB273); s.setStrokeWidth(1.2f * u);
+        Path w = new Path();
+        w.moveTo(x, base);
+        boolean l = true;
+        for (float y = base; y > base - hh; y -= 3 * u) { w.quadTo(x + (l ? -1.6f : 1.6f) * u, y - 1.5f * u, x, y - 3 * u); l = !l; }
+        c.drawPath(w, s);
+    }
+
+    static void palmLeaves(Canvas c, float x, float y, float len, int dir, float u) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        int[] cols = {0xFF2E8B57, 0xFF3CA66B, 0xFF4CBB7A};
+        float[] angles = {10, 32, 55, 78};
+        for (int i = 0; i < angles.length; i++) {
+            c.save();
+            float a = dir > 0 ? angles[i] : 180 - angles[i];
+            c.rotate(a, x, y);
+            p.setColor(cols[i % cols.length]);
+            Path l = new Path();
+            l.moveTo(x, y);
+            l.quadTo(x + len * 0.5f, y - len * 0.22f, x + len, y + len * 0.05f);
+            l.quadTo(x + len * 0.5f, y + len * 0.18f, x, y);
+            l.close();
+            c.drawPath(l, p);
+            Paint v = new Paint(Paint.ANTI_ALIAS_FLAG);
+            v.setStyle(Paint.Style.STROKE); v.setColor(0x55FFFFFF); v.setStrokeWidth(0.3f * u);
+            c.drawLine(x, y, x + len * 0.95f, y + len * 0.04f, v);
+            c.restore();
         }
     }
 
