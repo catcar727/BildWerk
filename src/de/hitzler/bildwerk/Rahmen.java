@@ -15,7 +15,7 @@ import java.util.Random;
 
 /** Rahmen, die per Code gezeichnet werden – passen dadurch zu jedem Papier und jeder Ausrichtung. */
 final class Rahmen {
-    static final String[] KATEGORIEN = {"Alle", "Klassisch", "Polaroid", "Urlaub", "Anlässe", "Jahreszeiten", "Lustig"};
+    static final String[] KATEGORIEN = {"Alle", "Klassisch", "Polaroid", "Urlaub", "Anlässe", "Jahreszeiten", "Wetter", "Lustig"};
 
     final int kind;
     final String name, cat;
@@ -25,7 +25,13 @@ final class Rahmen {
     static final int OHNE = 0, WEISS = 1, GALERIE = 2, SCHWARZ = 3, GOLD = 4, POLAROID = 5, POLA_MINT = 6, POLA_ROSA = 7,
             POSTKARTE = 8, STRAND = 9, STEMPEL = 10, FILM = 11, KONFETTI = 12, HERZEN = 13, STERNE = 14, GEBURTSTAG = 15,
             COMIC = 16, RUND = 17, BERGE = 18, WEIHNACHT = 19, WINTER = 20, HERBST = 21, BLUMEN = 22, REGENBOGEN = 23,
-            NEON = 24, KREIDE = 25, KLEBEBAND = 26, TICKET = 27, OSTERN = 28, BALLONS = 29, SCHULE = 30, HOCHZEIT = 31, BABY = 32;
+            NEON = 24, KREIDE = 25, KLEBEBAND = 26, TICKET = 27, OSTERN = 28, BALLONS = 29, SCHULE = 30, HOCHZEIT = 31, BABY = 32,
+            W_WERK = 33, W_POLA = 34, W_STEMPEL = 35, W_TAGEBUCH = 36, W_MINI = 37;
+
+    /** Wetter zum Aufnahmezeitpunkt des aktuellen Fotos (null = noch nicht geladen). */
+    static Wetter.Info wetter;
+
+    boolean isWetter() { return kind >= W_WERK && kind <= W_MINI; }
 
     static final Rahmen[] ALLE = {
             new Rahmen(OHNE, "Randlos", "Klassisch"),
@@ -50,6 +56,11 @@ final class Rahmen {
             new Rahmen(HOCHZEIT, "Hochzeit", "Anlässe"),
             new Rahmen(BABY, "Baby", "Anlässe"),
             new Rahmen(SCHULE, "Schulstart", "Anlässe"),
+            new Rahmen(W_WERK, "WetterWerk", "Wetter"),
+            new Rahmen(W_POLA, "Wetter-Polaroid", "Wetter"),
+            new Rahmen(W_TAGEBUCH, "Reisetagebuch", "Wetter"),
+            new Rahmen(W_STEMPEL, "Wetter-Plakette", "Wetter"),
+            new Rahmen(W_MINI, "Wetter schlicht", "Wetter"),
             new Rahmen(BLUMEN, "Frühling", "Jahreszeiten"),
             new Rahmen(HERBST, "Herbst", "Jahreszeiten"),
             new Rahmen(WINTER, "Winter", "Jahreszeiten"),
@@ -78,7 +89,8 @@ final class Rahmen {
         switch (kind) {
             case POLAROID: case POLA_MINT: case POLA_ROSA: case POSTKARTE: case STRAND: case BERGE:
             case STEMPEL: case GEBURTSTAG: case COMIC: case WEIHNACHT: case KREIDE: case TICKET: case OSTERN:
-            case BALLONS: case SCHULE: case HOCHZEIT: case BABY: return true;
+            case BALLONS: case SCHULE: case HOCHZEIT: case BABY:
+            case W_WERK: case W_POLA: case W_STEMPEL: case W_TAGEBUCH: case W_MINI: return true;
             default: return false;
         }
     }
@@ -103,6 +115,8 @@ final class Rahmen {
             case SCHULE: return "Mein erster Schultag";
             case HOCHZEIT: return "Just Married";
             case BABY: return "Willkommen, kleiner Schatz";
+            case W_WERK: case W_POLA: case W_STEMPEL: case W_TAGEBUCH: case W_MINI:
+                return wetter != null && wetter.ort != null && !wetter.ort.isEmpty() ? wetter.ort : "Ort";
             default: return "";
         }
     }
@@ -138,6 +152,11 @@ final class Rahmen {
             case KREIDE: return inset(w, h, 9 * u, 9 * u, 9 * u, 23 * u);
             case SCHULE: return inset(w, h, 7 * u, 7 * u, 7 * u, 24 * u);
             case TICKET: return inset(w, h, 5 * u, 5 * u, 5 * u, 28 * u);
+            case W_WERK: return new RectF(0, 0, w, h);
+            case W_POLA: return inset(w, h, 6 * u, 6 * u, 6 * u, 27 * u);
+            case W_STEMPEL: return inset(w, h, 5 * u, 5 * u, 5 * u, 5 * u);
+            case W_TAGEBUCH: return inset(w, h, 7 * u, 7 * u, 7 * u, 27 * u);
+            case W_MINI: return inset(w, h, 5 * u, 5 * u, 5 * u, 14 * u);
             default: return new RectF(0, 0, w, h);
         }
     }
@@ -171,6 +190,8 @@ final class Rahmen {
             case SCHULE: bg = 0xFFFFF8DC; break;
             case HOCHZEIT: bg = 0xFFFBF7F0; break;
             case BABY: bg = 0xFFEAF3FB; break;
+            case W_POLA: bg = 0xFFFBFAF6; break;
+            case W_TAGEBUCH: bg = 0xFFF5EEDC; break;
             default: bg = Color.WHITE;
         }
         c.drawColor(bg);
@@ -246,6 +267,8 @@ final class Rahmen {
     int defaultFont() {
         switch (kind) {
             case WEIHNACHT: case HOCHZEIT: return 2;
+            case W_TAGEBUCH: return 7;
+            case W_WERK: case W_STEMPEL: case W_MINI: return 12;
             case KREIDE: return 6;
             case TICKET: return 4;
             case OSTERN: case BALLONS: case BABY: return 8;
@@ -617,6 +640,129 @@ final class Rahmen {
                 caption(c, t, w / 2f, win.bottom + (h - win.bottom) * 0.5f, w - 26 * u, 9.5f * u, 0xFF5B7FA6, Schriften.get(defaultFont()), p);
                 break;
             }
+            case W_WERK: {
+                Wetter.Info we = wetter;
+                // dunkler Verlauf unten für Lesbarkeit
+                Paint g = new Paint();
+                float gy = h * 0.55f;
+                g.setShader(new android.graphics.LinearGradient(0, gy, 0, h, 0x000A0806, 0xE60A0806, android.graphics.Shader.TileMode.CLAMP));
+                c.drawRect(0, gy, w, h, g);
+                float L = 6 * u, B = h - 6 * u;
+                Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
+                tp.setTypeface(BOLD); tp.setColor(Color.WHITE); tp.setTextSize(17 * u);
+                String uhr = Wetter.fmt(we, Wetter.UHR, "--:--");
+                Paint.FontMetrics fm = tp.getFontMetrics();
+                float ySmall = B, yOrt = B - 5.6f * u, yUhr = yOrt - 6 * u;
+                c.drawText(uhr, L, yUhr, tp);
+                float leftW = (w - 2 * L) * 0.57f, rightW = (w - 2 * L) * 0.38f;
+                Paint sm = new Paint(Paint.ANTI_ALIAS_FLAG);
+                sm.setTypeface(REG); sm.setColor(0xCCFFFFFF); sm.setTextSize(3.8f * u);
+                String datum = Wetter.fmt(we, Wetter.WTAG, "Datum der Aufnahme");
+                if (sm.measureText(datum) > leftW) datum = Wetter.fmt(we, Wetter.DATUM, "Datum");
+                fit(sm, datum, leftW);
+                c.drawText(datum, L, ySmall, sm);
+                Paint og = new Paint(Paint.ANTI_ALIAS_FLAG);
+                og.setTypeface(ovFont != null ? ovFont : REG); og.setColor(ovColor != 0 ? ovColor : Ui.GOLD); og.setTextSize(4.6f * u);
+                fit(og, t, leftW);
+                c.drawText(t, L, yOrt, og);
+                // Temperatur + Symbol rechts
+                Paint tt = new Paint(Paint.ANTI_ALIAS_FLAG);
+                tt.setTypeface(BOLD); tt.setColor(Color.WHITE); tt.setTextSize(13 * u); tt.setTextAlign(Paint.Align.RIGHT);
+                String temp = Wetter.tempText(we);
+                c.drawText(temp, w - L, yUhr, tt);
+                float tw = tt.measureText(temp);
+                Wetter.icon(c, w - L - tw - 7 * u, yUhr - 4.6f * u, 5.6f * u, we == null ? -1 : we.code, we == null || we.tag(), 0xFFF6C34A, 0xFFEDEDED);
+                Paint ct = new Paint(Paint.ANTI_ALIAS_FLAG);
+                ct.setTypeface(REG); ct.setColor(0xCCFFFFFF); ct.setTextSize(3.8f * u); ct.setTextAlign(Paint.Align.RIGHT);
+                String cond = Wetter.text(we == null ? -1 : we.code);
+                fit(ct, cond, rightW);
+                c.drawText(cond, w - L, yOrt, ct);
+                if (we != null && !Double.isNaN(we.wind)) {
+                    String wl = "Wind " + Math.round(we.wind) + " km/h" + (we.feuchte >= 0 ? " · " + we.feuchte + " %" : "");
+                    ct.setTextSize(3.8f * u);
+                    fit(ct, wl, rightW);
+                    c.drawText(wl, w - L, ySmall, ct);
+                }
+                Paint ln = new Paint(Paint.ANTI_ALIAS_FLAG);
+                ln.setColor(0x99D4AF37); ln.setStrokeWidth(0.3f * u); ln.setStyle(Paint.Style.STROKE);
+                c.drawLine(L, yUhr + 2.2f * u, w - L, yUhr + 2.2f * u, ln);
+                break;
+            }
+            case W_POLA: {
+                Wetter.Info we = wetter;
+                float top = win.bottom, mid = top + (h - top) * 0.42f;
+                float rightW = 30 * u;
+                caption(c, t, 6 * u + (w - 12 * u - rightW) / 2f, mid, w - 14 * u - rightW, 10 * u, 0xFF2B2B2B, HAND, p);
+                Paint d = new Paint(Paint.ANTI_ALIAS_FLAG);
+                d.setTypeface(HAND); d.setColor(0xFF6B6B6B); d.setTextSize(5.6f * u); d.setTextAlign(Paint.Align.CENTER);
+                c.drawText(Wetter.fmt(we, Wetter.DATUM, "Datum") + "  ·  " + Wetter.fmt(we, Wetter.UHR, "--:--"), 6 * u + (w - 12 * u - rightW) / 2f, mid + 9 * u, d);
+                float ix = w - 6 * u - rightW + 8 * u, iy = mid + 1 * u;
+                Wetter.icon(c, ix, iy, 6 * u, we == null ? -1 : we.code, we == null || we.tag(), 0xFFF6A21E, 0xFF9DB3C8);
+                Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
+                tp.setTypeface(HAND); tp.setColor(0xFF2B2B2B); tp.setTextSize(12 * u);
+                c.drawText(Wetter.tempText(we), ix + 7.5f * u, iy + 4 * u, tp);
+                break;
+            }
+            case W_STEMPEL: {
+                Wetter.Info we = wetter;
+                float r = 15 * u, cx = win.right - r - 3 * u, cy = win.bottom - r - 3 * u;
+                p.setColor(0xCC0A0806);
+                c.drawCircle(cx, cy, r, p);
+                s.setColor(Ui.GOLD); s.setStrokeWidth(0.5f * u);
+                c.drawCircle(cx, cy, r - 1.2f * u, s);
+                Wetter.icon(c, cx, cy - r * 0.42f, r * 0.34f, we == null ? -1 : we.code, we == null || we.tag(), 0xFFF6C34A, 0xFFEDEDED);
+                Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
+                tp.setTypeface(BOLD); tp.setColor(Color.WHITE); tp.setTextSize(8.5f * u); tp.setTextAlign(Paint.Align.CENTER);
+                c.drawText(Wetter.tempText(we), cx, cy + 3.6f * u, tp);
+                caption(c, t, cx, cy + r * 0.48f, r * 1.45f, 3.6f * u, Ui.GOLD, REG, p);
+                Paint d = new Paint(Paint.ANTI_ALIAS_FLAG);
+                d.setTypeface(REG); d.setColor(0xCCFFFFFF); d.setTextSize(2.8f * u); d.setTextAlign(Paint.Align.CENTER);
+                c.drawText(Wetter.fmt(we, Wetter.DATUM_KURZ, ""), cx, cy + r * 0.72f, d);
+                break;
+            }
+            case W_TAGEBUCH: {
+                Wetter.Info we = wetter;
+                float top = win.bottom, L = 8 * u;
+                Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
+                tp.setTypeface(ovFont != null ? ovFont : Schriften.get(7)); tp.setColor(ovColor != 0 ? ovColor : 0xFF3D2E1E);
+                float sz = 8.5f * u; tp.setTextSize(sz);
+                float maxW = w * 0.55f, tw = tp.measureText(t);
+                if (tw > maxW) tp.setTextSize(sz * maxW / tw);
+                c.drawText(t, L, top + 10 * u, tp);
+                Paint d = new Paint(Paint.ANTI_ALIAS_FLAG);
+                d.setTypeface(REG); d.setColor(0xFF7A6A55); d.setTextSize(3.6f * u);
+                c.drawText(Wetter.fmt(we, Wetter.WTAG, "Datum der Aufnahme") + "  ·  " + Wetter.fmt(we, Wetter.UHR, "--:--") + " Uhr", L, top + 16 * u, d);
+                Paint ln = new Paint(Paint.ANTI_ALIAS_FLAG);
+                ln.setColor(0x553D2E1E); ln.setStrokeWidth(0.25f * u);
+                c.drawLine(L, top + 19 * u, w - L, top + 19 * u, ln);
+                // Werte rechts oben
+                float ix = w - L - 7 * u;
+                Wetter.icon(c, ix, top + 6.6f * u, 5.2f * u, we == null ? -1 : we.code, we == null || we.tag(), 0xFFE0952B, 0xFF9DA9B5);
+                Paint v = new Paint(Paint.ANTI_ALIAS_FLAG);
+                v.setTypeface(BOLD); v.setColor(0xFF3D2E1E); v.setTextSize(7 * u); v.setTextAlign(Paint.Align.RIGHT);
+                c.drawText(Wetter.tempText(we), ix - 7 * u, top + 9.2f * u, v);
+                Paint v2 = new Paint(Paint.ANTI_ALIAS_FLAG);
+                v2.setTypeface(REG); v2.setColor(0xFF7A6A55); v2.setTextSize(3.3f * u);
+                String info = Wetter.text(we == null ? -1 : we.code);
+                if (we != null && !Double.isNaN(we.wind)) info += "   ·   Wind " + Math.round(we.wind) + " km/h";
+                if (we != null && we.feuchte >= 0) info += "   ·   Luftfeuchte " + we.feuchte + " %";
+                c.drawText(info, L, top + 23.6f * u, v2);
+                break;
+            }
+            case W_MINI: {
+                Wetter.Info we = wetter;
+                String line = Wetter.tempText(we) + "   ·   " + t + "   ·   " + Wetter.fmt(we, Wetter.DATUM_KURZ, "Datum");
+                Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
+                tp.setTypeface(ovFont != null ? ovFont : REG); tp.setColor(ovColor != 0 ? ovColor : 0xFF3A3A3A);
+                float sz = 4.6f * u; tp.setTextSize(sz);
+                float tw = tp.measureText(line), maxW = w - 22 * u;
+                if (tw > maxW) { tp.setTextSize(sz * maxW / tw); tw = maxW; }
+                float ir = 3 * u, total = ir * 2.4f + tw, x0 = (w - total) / 2f, y = win.bottom + (h - win.bottom) / 2f;
+                Wetter.icon(c, x0 + ir, y - 0.3f * u, ir, we == null ? -1 : we.code, we == null || we.tag(), 0xFFF6A21E, 0xFF9DB3C8);
+                Paint.FontMetrics fm = tp.getFontMetrics();
+                c.drawText(line, x0 + ir * 2.4f, y - (fm.ascent + fm.descent) / 2f, tp);
+                break;
+            }
             default: break;
         }
     }
@@ -706,6 +852,12 @@ final class Rahmen {
         lead.moveTo(x + len / 2 - 1.3f * u, y - t * 0.16f); lead.lineTo(x + len / 2, y); lead.lineTo(x + len / 2 - 1.3f * u, y + t * 0.16f); lead.close();
         p.setColor(0xFF333333); c.drawPath(lead, p);
         c.restore();
+    }
+
+    /** Verkleinert die Schrift, bis der Text in maxW passt. */
+    static void fit(Paint p, String t, float maxW) {
+        float tw = p.measureText(t);
+        if (tw > maxW && tw > 0) p.setTextSize(p.getTextSize() * maxW / tw);
     }
 
     /** Zentrierter Text, der bei Bedarf kleiner wird, damit er passt. */

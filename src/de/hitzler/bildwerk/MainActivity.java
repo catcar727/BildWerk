@@ -74,7 +74,12 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends Activity {
-    static final int REQ_PICK = 21, REQ_NOTIF = 22, REQ_BT = 23;
+    static final int REQ_PICK = 21, REQ_NOTIF = 22, REQ_BT = 23, REQ_MEDIA_LOC = 24, REQ_LOC = 25;
+    Uri photoUri;
+    TextView wetterLine;
+    volatile boolean wetterLaedt;
+    boolean askedMediaLoc;
+    Runnable afterLocPermission;
     static final java.util.UUID SPP = java.util.UUID.fromString("00001101-0000-1000-8000-00805f9b34fb");
 
     final Handler ui = new Handler(Looper.getMainLooper());
@@ -436,6 +441,15 @@ public class MainActivity extends Activity {
         th.setHorizontalScrollBarEnabled(false);
         th.addView(thumbRow);
         cr0.addView(th, Ui.lpm(this, -1, -2, 0, 12, 0, 0));
+        wetterLine = Ui.button(this, "", false);
+        wetterLine.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        wetterLine.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 13);
+        wetterLine.setOnClickListener(v -> {
+            if (photo == null) { toast("Bitte zuerst ein Foto wählen"); return; }
+            if (Rahmen.wetter == null && !wetterLaedt) loadWeather(true); else ortSheet();
+        });
+        wetterLine.setVisibility(View.GONE);
+        cr0.addView(wetterLine, Ui.lpm(this, -1, -2, 0, 12, 0, 0));
         captionField = Ui.input(this, "Text auf dem Rahmen", false);
         captionField.setText(crop.text);
         captionField.addTextChangedListener(new android.text.TextWatcher() {
@@ -560,9 +574,12 @@ public class MainActivity extends Activity {
     }
 
     void pickPhoto() {
-        Intent i;
-        if (Build.VERSION.SDK_INT >= 33) i = new Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*");
-        else i = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
+        // Galerie-App bevorzugen: dort bleibt der Aufnahmeort (für Wetter-Rahmen) erhalten
+        Intent i = new Intent(Intent.ACTION_PICK).setDataAndType(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image/*");
+        if (i.resolveActivity(getPackageManager()) == null) {
+            if (Build.VERSION.SDK_INT >= 33) i = new Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*");
+            else i = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
+        }
         try { startActivityForResult(i, REQ_PICK); }
         catch (Exception e) {
             try { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).setType("image/*"), REQ_PICK); }
@@ -592,10 +609,13 @@ public class MainActivity extends Activity {
                 float tf = 360f / Math.max(b.getWidth(), b.getHeight());
                 Bitmap tb = Bitmap.createScaledBitmap(b, Math.max(1, Math.round(b.getWidth() * tf)), Math.max(1, Math.round(b.getHeight() * tf)), true);
                 ui.post(() -> {
-                    photo = b; thumbBmp = tb;
+                    photo = b; thumbBmp = tb; photoUri = u;
+                    Rahmen.wetter = null;
                     crop.setBitmap(b);
                     crop.autoCrop();
                     updatePrintUi();
+                    if (crop.rahmen.isWetter()) loadWeather(true);
+                    updateWetterLine();
                 });
             } catch (Exception e) { ui.post(() -> toast("Bild konnte nicht geladen werden: " + e.getMessage())); }
         });
@@ -654,6 +674,213 @@ public class MainActivity extends Activity {
         crop.clamp();
         crop.invalidate();
         refreshThumbs();
+        updateWetterLine();
+        if (r.isWetter() && photo != null && Rahmen.wetter == null && !wetterLaedt) loadWeather(true);
+    }
+
+    // ------------------------------------------------------------------ Wetter zum Aufnahmezeitpunkt
+
+    void updateWetterLine() {
+        if (wetterLine == null) return;
+        boolean show = crop.rahmen.isWetter();
+        wetterLine.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (!show) return;
+        Wetter.Info w = Rahmen.wetter;
+        if (photo == null) wetterLine.setText("☁  Wetter erscheint, sobald ein Foto gewählt ist");
+        else if (wetterLaedt) wetterLine.setText("☁  Wetter zum Aufnahmezeitpunkt wird geladen …");
+        else if (w == null) wetterLine.setText("☁  Tippen, um Ort & Zeit der Aufnahme zu wählen");
+        else wetterLine.setText("☀  " + Wetter.tempText(w) + " · " + Wetter.text(w.code) + " · " + (w.ort.isEmpty() ? "?" : w.ort) + " · "
+                + Wetter.fmt(w, Wetter.DATUM_KURZ, "") + " " + Wetter.fmt(w, Wetter.UHR, "") + "   ✎");
+    }
+
+    void applyWeather(Wetter.Info w) {
+        Rahmen.wetter = w;
+        if (crop.rahmen.isWetter() && (!captionEdited || crop.text.isEmpty() || crop.text.equals("Ort"))) {
+            crop.text = crop.rahmen.defaultText();
+            captionField.setText(crop.text);
+            captionEdited = false;
+        }
+        crop.invalidate();
+        refreshThumbs();
+        updateWetterLine();
+    }
+
+    /** Liest Zeit & Ort aus dem Foto und lädt das Wetter. Fehlt der Ort, wird nachgefragt. */
+    void loadWeather(boolean interactive) {
+        if (photoUri == null) return;
+        if (Build.VERSION.SDK_INT >= 29 && !askedMediaLoc && checkSelfPermission(Manifest.permission.ACCESS_MEDIA_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            askedMediaLoc = true;
+            requestPermissions(new String[]{Manifest.permission.ACCESS_MEDIA_LOCATION}, REQ_MEDIA_LOC);
+            return;
+        }
+        wetterLaedt = true;
+        updateWetterLine();
+        final Uri u = photoUri;
+        bg.execute(() -> {
+            java.time.LocalDateTime[] zeit = new java.time.LocalDateTime[1];
+            double[] ll = null;
+            Uri[] tries = {null, u};
+            try {
+                if ("media".equals(u.getAuthority()) && checkSelfPermission(Manifest.permission.ACCESS_MEDIA_LOCATION) == PackageManager.PERMISSION_GRANTED)
+                    tries[0] = MediaStore.setRequireOriginal(u);
+            } catch (Exception ignored) { }
+            for (Uri t : tries) {
+                if (t == null) continue;
+                try (java.io.InputStream in = getContentResolver().openInputStream(t)) {
+                    if (in == null) continue;
+                    ll = Wetter.exif(in, zeit);
+                    log("Fotodaten: Zeit " + zeit[0] + ", Ort " + (ll == null ? "–" : ll[0] + ", " + ll[1]));
+                    break;
+                } catch (Exception e) { log("EXIF: " + e.getMessage()); }
+            }
+            final java.time.LocalDateTime z = zeit[0] != null ? zeit[0] : java.time.LocalDateTime.now().withMinute(0);
+            if (ll == null) {
+                wetterLaedt = false;
+                ui.post(() -> {
+                    updateWetterLine();
+                    if (interactive) ortSheetFor(z, null, null, Double.NaN, Double.NaN);
+                });
+                return;
+            }
+            fetchWeather(ll[0], ll[1], z, null);
+        });
+    }
+
+    /** Blockierend bzw. im Hintergrund: Wetter holen und anwenden. */
+    void fetchWeather(double lat, double lon, java.time.LocalDateTime z, String ort) {
+        wetterLaedt = true;
+        ui.post(this::updateWetterLine);
+        bg.execute(() -> {
+            try {
+                Wetter.Info w = Wetter.laden(lat, lon, z);
+                w.ort = ort != null ? ort : Wetter.ortName(this, lat, lon);
+                log("Wetter: " + w.ort + " " + z + " → " + w.temp + "°, Code " + w.code);
+                wetterLaedt = false;
+                ui.post(() -> applyWeather(w));
+            } catch (Exception e) {
+                wetterLaedt = false;
+                log("Wetter: " + e.getMessage());
+                ui.post(() -> {
+                    updateWetterLine();
+                    toast("Wetter nicht geladen: " + e.getMessage() + " – Internet nötig");
+                });
+            }
+        });
+    }
+
+    void ortSheet() {
+        Wetter.Info w = Rahmen.wetter;
+        ortSheetFor(w != null && w.zeit != null ? w.zeit : java.time.LocalDateTime.now().withMinute(0),
+                w != null ? w.ort : null, null, w != null ? w.lat : Double.NaN, w != null ? w.lon : Double.NaN);
+    }
+
+    /** Ort & Zeit der Aufnahme wählen (Suche, aktueller Standort, Datum/Uhrzeit). */
+    void ortSheetFor(java.time.LocalDateTime start, String ortName, String unused, double lat0, double lon0) {
+        final java.time.LocalDateTime[] zeit = {start};
+        final double[] pos = {lat0, lon0};
+        final String[] name = {ortName};
+        Dialog d = sheet();
+        LinearLayout b = sheetBox();
+        b.addView(Ui.text(this, "Wetter zur Aufnahme", 17, Ui.TEXT, Ui.SEMI));
+        b.addView(Ui.text(this, Double.isNaN(lat0)
+                ? "Im Foto ist kein Aufnahmeort gespeichert (Android entfernt ihn oft beim Teilen). Wähle den Ort – Datum und Uhrzeit sind aus dem Foto übernommen."
+                : "Ort, Datum oder Uhrzeit ändern – das Wetter wird neu geladen.", 13, Ui.MUTED, Ui.REG), Ui.lpm(this, -1, -2, 0, 6, 0, 0));
+        TextView when = Ui.button(this, "", false);
+        Runnable showWhen = () -> when.setText("📅  " + zeit[0].format(Wetter.WTAG) + ", " + zeit[0].format(Wetter.UHR) + " Uhr   ✎");
+        showWhen.run();
+        when.setOnClickListener(v -> new android.app.DatePickerDialog(this, (dp, y, m, dd) -> {
+            zeit[0] = zeit[0].withYear(y).withMonth(m + 1).withDayOfMonth(dd);
+            new android.app.TimePickerDialog(this, (tp, hh, mm) -> { zeit[0] = zeit[0].withHour(hh).withMinute(mm); showWhen.run(); },
+                    zeit[0].getHour(), zeit[0].getMinute(), true).show();
+            showWhen.run();
+        }, zeit[0].getYear(), zeit[0].getMonthValue() - 1, zeit[0].getDayOfMonth()).show());
+        b.addView(when, Ui.lpm(this, -1, -2, 0, 14, 0, 0));
+        TextView where = Ui.text(this, ortName == null || ortName.isEmpty() ? "Ort: noch nicht gewählt" : "Ort: " + ortName, 14, Ui.TEXT, Ui.SEMI);
+        b.addView(where, Ui.lpm(this, -1, -2, 2, 14, 0, 0));
+        LinearLayout sr = row();
+        EditText q = Ui.input(this, "Ort suchen, z. B. Rom", false);
+        q.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH);
+        sr.addView(q, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView go = Ui.button(this, "Suchen", false);
+        LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(-2, -2);
+        gl.leftMargin = dp(8);
+        sr.addView(go, gl);
+        b.addView(sr, Ui.lpm(this, -1, -2, 0, 10, 0, 0));
+        LinearLayout results = new LinearLayout(this);
+        results.setOrientation(LinearLayout.VERTICAL);
+        b.addView(results);
+        Runnable search = () -> {
+            String text = q.getText().toString().trim();
+            if (text.isEmpty()) return;
+            results.removeAllViews();
+            results.addView(Ui.text(this, "Suche …", 13, Ui.MUTED, Ui.REG), Ui.lpm(this, -1, -2, 0, 8, 0, 0));
+            bg.execute(() -> {
+                List<Wetter.Ort> r;
+                String err = null;
+                try { r = Wetter.suche(text); } catch (Exception e) { r = new ArrayList<>(); err = e.getMessage(); }
+                final List<Wetter.Ort> rf = r; final String ef = err;
+                ui.post(() -> {
+                    results.removeAllViews();
+                    if (rf.isEmpty()) results.addView(Ui.text(this, ef != null ? "Keine Verbindung: " + ef : "Nichts gefunden.", 13, Ui.MUTED, Ui.REG), Ui.lpm(this, -1, -2, 0, 8, 0, 0));
+                    for (Wetter.Ort o : rf) {
+                        TextView ob = Ui.button(this, o.name + (o.detail.isEmpty() ? "" : "  ·  " + o.detail), false);
+                        ob.setSingleLine(true);
+                        ob.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                        ob.setOnClickListener(v -> {
+                            pos[0] = o.lat; pos[1] = o.lon; name[0] = o.name;
+                            where.setText("Ort: " + o.name + (o.detail.isEmpty() ? "" : " (" + o.detail + ")"));
+                            results.removeAllViews();
+                        });
+                        results.addView(ob, Ui.lpm(this, -1, -2, 0, 8, 0, 0));
+                    }
+                });
+            });
+        };
+        go.setOnClickListener(v -> search.run());
+        q.setOnEditorActionListener((v, a, e) -> { search.run(); return true; });
+        TextView here = Ui.button(this, "📍  Aktueller Standort", false);
+        here.setOnClickListener(v -> withLocation(loc -> {
+            pos[0] = loc.getLatitude(); pos[1] = loc.getLongitude();
+            where.setText("Ort: aktueller Standort");
+            bg.execute(() -> { String n = Wetter.ortName(this, pos[0], pos[1]); name[0] = n; ui.post(() -> where.setText("Ort: " + (n.isEmpty() ? "aktueller Standort" : n))); });
+        }));
+        b.addView(here, Ui.lpm(this, -1, -2, 0, 10, 0, 0));
+        TextView cancel = Ui.button(this, "Abbrechen", false);
+        TextView ok = Ui.button(this, "Wetter laden", true);
+        cancel.setOnClickListener(v -> d.dismiss());
+        ok.setOnClickListener(v -> {
+            if (Double.isNaN(pos[0])) { toast("Bitte zuerst einen Ort wählen"); return; }
+            d.dismiss();
+            fetchWeather(pos[0], pos[1], zeit[0], name[0]);
+        });
+        addPair(b, cancel, ok, 18);
+        showSheet(d, b);
+    }
+
+    interface LocCb { void on(android.location.Location l); }
+
+    @SuppressWarnings("MissingPermission")
+    void withLocation(LocCb cb) {
+        if (checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            afterLocPermission = () -> withLocation(cb);
+            requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_LOC);
+            return;
+        }
+        android.location.LocationManager lm = getSystemService(android.location.LocationManager.class);
+        android.location.Location best = null;
+        for (String prov : new String[]{"network", "gps", "passive", "fused"}) {
+            try {
+                android.location.Location l = lm.getLastKnownLocation(prov);
+                if (l != null && (best == null || l.getTime() > best.getTime())) best = l;
+            } catch (Exception ignored) { }
+        }
+        if (best != null) { cb.on(best); return; }
+        if (Build.VERSION.SDK_INT < 30) { toast("Standort gerade nicht verfügbar – bitte Ort suchen"); return; }
+        try {
+            lm.getCurrentLocation("network", null, getMainExecutor(), l -> {
+                if (l != null) cb.on(l); else toast("Standort gerade nicht verfügbar – bitte Ort suchen");
+            });
+        } catch (Exception e) { toast("Standort nicht verfügbar – bitte Ort suchen"); }
     }
 
     void refreshLayers() {
@@ -1569,7 +1796,7 @@ public class MainActivity extends Activity {
         TextView infoBtn = Ui.button(this, "Infos & Neuerungen anzeigen", false);
         infoBtn.setOnClickListener(v -> showInfo(false));
         c5.addView(infoBtn, Ui.lpm(this, -1, -2, 0, 12, 0, 0));
-        c5.addView(Ui.text(this, "Datenschutz: BildWerk spricht direkt mit deinem Drucker. Es gibt kein Konto, keine Werbung und kein Tracking. Fotos verlassen dein Handy nur Richtung Drucker. Internet wird nur für die Update-Prüfung bei GitHub genutzt.\n\nBildWerk ist eine private App und gehört nicht zu Liene oder Hannto.", 12, Ui.MUTED, Ui.REG), Ui.lpm(this, -1, -2, 0, 14, 0, 0));
+        c5.addView(Ui.text(this, "Datenschutz: BildWerk spricht direkt mit deinem Drucker. Es gibt kein Konto, keine Werbung und kein Tracking. Fotos verlassen dein Handy nur Richtung Drucker. Internet wird nur für die Update-Prüfung bei GitHub und – bei Wetter-Rahmen – für Wetterdaten von Open-Meteo (Ort & Zeit der Aufnahme) genutzt.\n\nBildWerk ist eine private App und gehört nicht zu Liene oder Hannto.", 12, Ui.MUTED, Ui.REG), Ui.lpm(this, -1, -2, 0, 14, 0, 0));
         return sv;
     }
 
@@ -1633,7 +1860,12 @@ public class MainActivity extends Activity {
         catch (Exception x) { toast("Bitte in den Android-Einstellungen erlauben"); }
     }
 
-    @Override public void onRequestPermissionsResult(int rc, String[] p, int[] g) { refreshPermStatus(); if (rc == REQ_BT) refreshBonded(); }
+    @Override public void onRequestPermissionsResult(int rc, String[] p, int[] g) {
+        refreshPermStatus();
+        if (rc == REQ_BT) refreshBonded();
+        if (rc == REQ_MEDIA_LOC) loadWeather(true);
+        if (rc == REQ_LOC && afterLocPermission != null && g.length > 0 && g[0] == PackageManager.PERMISSION_GRANTED) { Runnable r = afterLocPermission; afterLocPermission = null; r.run(); }
+    }
 
     // ------------------------------------------------------------------ Feedback
 
@@ -1745,9 +1977,10 @@ public class MainActivity extends Activity {
         String[][] feats = {
                 {"Zwei Drucker", "Liene Photo Printer über WLAN und Pearl N200 Pro über Bluetooth – einfach unter „Drucker“ wählen."},
                 {"Direkt drucken", "Ohne Liene-App, ohne Konto, ohne Werbung – BildWerk spricht selbst mit dem Drucker."},
-                {"33 Rahmen", "Klassisch, Polaroid, Urlaub, Anlässe (Geburtstag, Weihnachten, Ostern, Hochzeit, Baby, Schulstart), Jahreszeiten und Lustiges – mit eigenem Text."},
+                {"38 Rahmen", "Klassisch, Polaroid, Urlaub, Anlässe, Jahreszeiten, Wetter und Lustiges – mit eigenem Text."},
                 {"Automatisch zugeschnitten", "Das Foto passt sich jedem Rahmen an, Gesichter werden erkannt und mittig gesetzt."},
                 {"Oder selbst anpassen", "Verschieben, zoomen, „Füllen“ oder „Ganzes Bild“, Hoch- oder Querformat."},
+                {"Wetter-Rahmen", "Zeigen das Wetter zum Zeitpunkt der Aufnahme – Temperatur, Wetterlage, Ort, Datum und Uhrzeit. Auch im WetterWerk-Look."},
                 {"Text-Editor", "Beliebig viele Texte aufs Bild – 13 Schriften, 12 Farben, Schatten, Kontur oder Banner, frei drehbar und verschiebbar."},
                 {"Papierformate", "Fotodrucker: 4 × 6\" und 4 × 7\" · Pearl: 2 × 3\" und 4 × 7\" – wird nach dem Verbinden erkannt."},
                 {"Kopien & Fortschritt", "Bis zu 20 Kopien, und du siehst jeden Druckschritt: Gelb, Magenta, Cyan, Schutzschicht."},
@@ -1769,7 +2002,7 @@ public class MainActivity extends Activity {
         }
         LinearLayout nw = Ui.card(this);
         nw.addView(Ui.text(this, "Neu in Version " + version, 15, Ui.GOLD, Ui.SEMI));
-        nw.addView(Ui.text(this, "•  Neu: Text-Editor – Texte aufs Bild, 13 Schriften, Farben, Effekte, Drehung\n•  Neu: 14 weitere Rahmen (jetzt 33) mit Anlässen & Jahreszeiten\n•  Neu: Rahmentext in Schrift und Farbe anpassbar („Aa“)\n•  Auto-Zuschnitt, Pearl (Bluetooth) & Fotodrucker (WLAN)", 14, Ui.TEXT, Ui.REG), Ui.lpm(this, -1, -2, 0, 6, 0, 0));
+        nw.addView(Ui.text(this, "•  Neu: 5 Wetter-Rahmen mit dem Wetter zum Aufnahmezeitpunkt (WetterWerk-Look, Polaroid, Reisetagebuch, Plakette, schlicht)\n•  Ort & Zeit kommen aus dem Foto – oder du wählst sie selbst\n•  Wetterdaten von Open-Meteo (Archiv bis 1940)\n•  Text-Editor, 38 Rahmen, Auto-Zuschnitt, Pearl & Fotodrucker", 14, Ui.TEXT, Ui.REG), Ui.lpm(this, -1, -2, 0, 6, 0, 0));
         b.addView(nw, Ui.lpm(this, -1, -2, 0, 10, 0, 0));
         if (firstStart) {
             LinearLayout pc = Ui.card(this);
