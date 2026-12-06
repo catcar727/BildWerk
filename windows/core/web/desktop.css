@@ -1,0 +1,2 @@
+/* PC: Fenster kann breiter sein – Inhalt mittig, wie am Handy */
+.desk body.drop:after{content:"Foto hier ablegen";position:fixed;inset:12px;border:2px dashed var(--warm);border-radius:18px;display:grid;place-items:center;font-size:22px;font-weight:200;color:var(--tx);background:rgba(0,0,0,.7);z-index:999;pointer-events:none}

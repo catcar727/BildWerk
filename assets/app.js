@@ -540,12 +540,12 @@ function openWeather(time, noPlace) {
     <div class="fb-l">Ort <span class="muted" id="wPlace">${wsel ? esc(wsel.name || '') : 'noch nicht gewählt'}</span></div>
     <div class="capline"><input type="text" id="wQ" placeholder="Ort suchen, z. B. Rom"><button class="btn" id="wGo">Suchen</button></div>
     <div id="wRes" class="res"></div>
-    <div class="btns" style="margin-top:12px"><button class="btn" id="wHere">Aktueller Standort</button></div>
+    ${window.DESKTOP ? '' : '<div class="btns" style="margin-top:12px"><button class="btn" id="wHere">Aktueller Standort</button></div>'}
     <button class="btn solid wide" id="wLoad">Wetter laden</button>`);
   const search = () => { const q = $('#wQ').value.trim(); if (!q) return; $('#wRes').innerHTML = '<div class="note">Suche …</div>'; N && N.searchPlace(q); };
   $('#wGo').onclick = search;
   $('#wQ').onkeydown = e => { if (e.key === 'Enter') search(); };
-  $('#wHere').onclick = () => { $('#wPlace').textContent = 'Standort wird ermittelt …'; N && N.here(); };
+  if ($('#wHere')) $('#wHere').onclick = () => { $('#wPlace').textContent = 'Standort wird ermittelt …'; N && N.here(); };
   $('#wLoad').onclick = () => {
     if (!wsel) return toast('Bitte zuerst einen Ort wählen');
     closeSheet();
@@ -746,25 +746,30 @@ function renderPrinter() {
   let h = '';
   if (ptype === 0) {
     h += '<div class="btns" style="margin-top:14px"><button class="btn solid" data-a="direct">Verbinden (WLAN-Direkt)</button><button class="btn" data-a="wifi">WLAN-Einstellungen</button>' + (conn.open ? '<button class="btn" data-a="disc">Trennen</button>' : '') + '</div>';
-    h += '<div class="sec"><h2>So klappt es</h2><ol class="steps"><li>Drucker einschalten.</li><li>Liene-App schließen, sonst blockiert sie den Drucker.</li><li>In den WLAN-Einstellungen mit „Liene Photo Printer [006G]“ verbinden. Das Passwort steht in der Liene-App unter „Direktverbindung (WLAN)“ oder auf dem Drucker.</li><li>Meldet Android „Kein Internet“: „Verbunden bleiben“ wählen.</li><li>Zurück in BildWerk: „Verbinden (WLAN-Direkt)“.</li></ol></div>';
+    h += '<div class="sec"><h2>So klappt es</h2><ol class="steps"><li>Drucker einschalten.</li><li>Liene-App schließen, sonst blockiert sie den Drucker.</li><li>In den WLAN-Einstellungen ' + (window.DESKTOP ? 'des PCs ' : '') + 'mit „Liene Photo Printer [006G]“ verbinden. Das Passwort steht in der Liene-App unter „Direktverbindung (WLAN)“ oder auf dem Drucker.</li><li>' + (window.DESKTOP ? 'Windows zeigt „Kein Internet“ – das ist normal, die Verbindung zum Drucker steht trotzdem.' : 'Meldet Android „Kein Internet“: „Verbunden bleiben“ wählen.') + '</li><li>Zurück in BildWerk: „Verbinden (WLAN-Direkt)“.</li></ol></div>';
     h += '<div class="sec"><h2>Im Heim-WLAN</h2><div class="note" style="margin:0 0 8px">Falls der Drucker mit deinem Heim-WLAN verbunden ist.</div><div class="list" id="wifiList">' +
       wifiFound.map((w, i) => `<div class="set" data-w="${i}"><div class="l">${esc(w.name)}<small>${esc(w.host)}</small></div><span class="muted">verbinden</span></div>`).join('') +
       '</div><div class="btns"><button class="btn" data-a="search">Drucker suchen</button></div>' +
       `<div class="iprow"><input type="text" id="ip" placeholder="IP-Adresse" inputmode="decimal" value="${esc(LS.get('ip', ''))}"><input type="number" id="port" value="${LS.get('port', 5556)}"><button class="btn" data-a="ip">Verbinden</button></div></div>`;
   } else {
     const d = N ? J(N.btDevices(), {state: 'none'}) : {state: 'ok', liene: [], other: []};
-    h += '<div class="sec"><h2>Gekoppelte Drucker</h2><div class="list" id="btList">';
+    h += '<div class="sec"><h2>' + (window.DESKTOP ? 'Bluetooth-Anschlüsse (COM)' : 'Gekoppelte Drucker') + '</h2><div class="list" id="btList">';
     if (d.state === 'none') h += '<div class="note">Dieses Handy hat kein Bluetooth.</div>';
     else if (d.state === 'noperm') h += '<div class="note">BildWerk braucht den Bluetooth-Zugriff.</div><div class="btns"><button class="btn solid" data-a="btperm">Bluetooth erlauben</button></div>';
     else if (d.state === 'off') h += '<div class="note">Bluetooth ist aus – bitte einschalten.</div>';
     else {
       const all = (d.liene || []).concat(btFoundList.filter(x => !(d.liene || []).some(y => y.mac === x.mac)));
-      if (!all.length) h += '<div class="note" style="margin:0">Kein gekoppelter Pearl gefunden. „Neue Geräte suchen“ oder in den Bluetooth-Einstellungen koppeln.</div>';
+      if (!all.length) h += '<div class="note" style="margin:0">' + (window.DESKTOP ? 'Kein Bluetooth-COM-Anschluss gefunden. Koppel den Pearl zuerst in Windows (Bluetooth-Einstellungen).' : 'Kein gekoppelter Pearl gefunden. „Neue Geräte suchen“ oder in den Bluetooth-Einstellungen koppeln.') + '</div>';
       h += all.map(x => `<div class="set" data-bt="${esc(x.mac)}"><div class="l">${esc(x.name)}<small>${esc(x.mac)}${x.mac === d.saved ? ' · zuletzt genutzt' : ''}</small></div><span class="muted">verbinden</span></div>`).join('');
-      if ((d.other || []).length) h += `<details class="note"><summary>Andere gekoppelte Geräte (${d.other.length})</summary>` + d.other.map(x => `<div class="set" data-bt="${esc(x.mac)}"><div class="l">${esc(x.name)}<small>${esc(x.mac)}</small></div><span class="muted">verbinden</span></div>`).join('') + '</details>';
+      if ((d.other || []).length) h += `<details class="note"><summary>${window.DESKTOP ? 'Andere COM-Anschlüsse' : 'Andere gekoppelte Geräte'} (${d.other.length})</summary>` + d.other.map(x => `<div class="set" data-bt="${esc(x.mac)}"><div class="l">${esc(x.name)}<small>${esc(x.mac)}</small></div><span class="muted">verbinden</span></div>`).join('') + '</details>';
     }
+    if (window.DESKTOP) {
+      h += '</div><div class="btns" style="margin-top:12px"><button class="btn" data-a="btrefresh">Neu einlesen</button><button class="btn" data-a="btset">Windows-Bluetooth öffnen</button>' + (conn.open ? '<button class="btn" data-a="disc">Trennen</button>' : '') + '</div>';
+      h += '<div class="sec"><h2>So klappt es am PC</h2><ol class="steps"><li>Pearl einschalten, Liene-App am Handy schließen.</li><li>Windows: Einstellungen → Bluetooth und Geräte → Gerät hinzufügen → Bluetooth → „Pearl N200 Pro“.</li><li>Windows legt dafür einen COM-Anschluss an („Standardmäßige Seriell-über-Bluetooth-Verbindung“). „Neu einlesen“ antippen.</li><li>Erscheinen zwei Anschlüsse, den ersten (ausgehend) probieren.</li></ol></div></div>';
+    } else {
     h += '</div><div class="btns" style="margin-top:12px"><button class="btn" data-a="btscan" id="btScan">Neue Geräte suchen</button><button class="btn" data-a="btset">Bluetooth-Einstellungen</button>' + (conn.open ? '<button class="btn" data-a="disc">Trennen</button>' : '') + '</div>';
     h += '<div class="note">Tipp: Liene-App vorher schließen – ein Bluetooth-Drucker spricht nur mit einer App gleichzeitig.</div></div>';
+    }
   }
   h += '<div class="sec"><h2>Gerät</h2><div id="devInfo">' + (printerRows && conn.open ? printerRows.map(r => `<div class="dev"><span>${esc(r[0])}</span><b>${esc(r[1])}</b></div>`).join('') : '<div class="note" style="margin:0">Verbinde dich, um Modell, Firmware, Papier und Akku zu sehen.</div>') + '</div>' +
     (conn.open ? '<div class="btns" style="margin-top:10px"><button class="btn" data-a="info">Aktualisieren</button></div>' : '') + '</div>';
@@ -783,7 +788,7 @@ $('#ptypes').addEventListener('click', e => {
   ptype = +b.dataset.p; printerRows = null; btFoundList = []; loadPaper();
   N && N.setPtype(ptype);
   S.fmt = LS.get('fmt' + ptype, 0);
-  if (ptype === 1 && N && !J(N.perms(), []).find(p => p.id === 'bt').ok) N.askPerm('bt');
+  if (ptype === 1 && N) { const bp = J(N.perms(), []).find(p => p.id === 'bt'); if (bp && !bp.ok) N.askPerm('bt'); }
   renderFormats(); renderPrint(); renderPrinter(); layout(); refreshFrame(true); renderThumbs(); renderHero();
 });
 $('#prnBody').addEventListener('click', e => {
@@ -806,6 +811,7 @@ $('#prnBody').addEventListener('click', e => {
     case 'btperm': return N.askPerm('bt');
     case 'btscan': a.textContent = 'Suche läuft …'; a.disabled = true; return N.discoverBt();
     case 'btset': return N.openBt();
+    case 'btrefresh': return renderPrinter();
     case 'info': return N.refreshInfo();
     case 'clean': return confirmSheet('Druckkopf reinigen?', 'Leg dafür das Reinigungsblatt ein, falls dein Drucker eines verlangt. Der Drucker zieht das Blatt einmal durch.', 'Reinigen', () => N.clean());
     case 'resume': return N.resume();
@@ -860,7 +866,7 @@ function row(l, s, right) { return `<div class="set"><div class="l">${l}${s ? '<
 function renderSettings() {
   const ov = N ? N.canOverlay() : false;
   const perms = N ? J(N.perms(), []) : [];
-  let h = '<div class="sec-t">Berechtigungen</div>';
+  let h = perms.length ? '<div class="sec-t">Berechtigungen</div>' : '';
   perms.forEach(p => { h += row(p.n, p.s, p.ok ? '<span class="muted" style="font-size:13px">✓ erlaubt</span>' : `<button class="btn" data-perm="${p.id}">Erlauben</button>`); });
   if (perms.some(p => !p.ok)) h += row('Alles auf einmal', 'Fragt alle fehlenden Berechtigungen nacheinander ab', '<button class="btn" data-act="askAll">Einrichten</button>');
   h += '<div class="sec-t">Drucker</div>';
@@ -869,7 +875,7 @@ function renderSettings() {
   h += '<div class="sec-t">Updates</div>';
   h += row('Bei jedem Öffnen nach Updates suchen', 'Sieht im Repo ' + UPD_REPO + ' nach', sw('autoUpdate', cfg.autoUpdate));
   h += row('Jetzt nach Updates suchen', LS.get('updLast', ''), '<button class="btn" data-act="updCheck">Suchen</button>');
-  h += row('Nach dem Update automatisch starten', ov ? 'Ist eingerichtet' : 'Braucht einmalig „Über anderen Apps einblenden“. Ohne: Meldung zum Öffnen.', ov ? '<span class="muted" style="font-size:13px">✓</span>' : '<button class="btn" data-act="relaunch">Einrichten</button>');
+  if (!window.DESKTOP) h += row('Nach dem Update automatisch starten', ov ? 'Ist eingerichtet' : 'Braucht einmalig „Über anderen Apps einblenden“. Ohne: Meldung zum Öffnen.', ov ? '<span class="muted" style="font-size:13px">✓</span>' : '<button class="btn" data-act="relaunch">Einrichten</button>');
   h += '<div class="sec-t">Info &amp; Hilfe</div>';
   h += row('Neuigkeiten', 'Was sich in den letzten Versionen getan hat', '<button class="btn" data-act="news">Ansehen</button>');
   h += row('Einführung', 'Was BildWerk alles kann', '<button class="btn" data-act="intro">Ansehen</button>');

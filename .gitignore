@@ -1,2 +1,4 @@
 out/
 *.jks
+windows/launcher/payload.zip
+windows/core/build/
