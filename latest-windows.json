@@ -1,10 +1,10 @@
 {
   "app": "BildWerk für Windows",
-  "version": "1.0",
-  "versionCode": 1,
-  "url": "https://raw.githubusercontent.com/catcar727/BildWerk/main/exe/bildwerk-1.0-windows.exe",
+  "version": "1.1",
+  "versionCode": 2,
+  "url": "https://raw.githubusercontent.com/catcar727/BildWerk/main/exe/bildwerk-1.1-windows.exe",
   "size": 39197696,
-  "sha256": "480b37e2021ffd53a51bc8cea9cc7957ff36fcf594f02a32c03bc8810b1b690c",
-  "date": "2026-12-06",
-  "notes": "Erste Windows-Version: Rahmen, Collagen, Texte, Wetter, Speichern und Drucken per WLAN (Photo Printer) oder Bluetooth-COM (Pearl)."
+  "sha256": "e9458749bb7265a7d7daa382311031574a06cfcefdc38124f624122dee1dc77f",
+  "date": "2026-12-21",
+  "notes": "Neu: In Collagen ein Bild einfach anklicken, um es auszutauschen. Lange gedrückt halten wählt das Feld aus (Text ins Feld, Feld leeren)."
 }

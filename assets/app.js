@@ -3,7 +3,7 @@
 const N = window.N || null;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const VER = N ? N.version() : '1.17';
+const VER = N ? N.version() : '1.18';
 const VCODE = N ? +N.versionCode() : 10;
 const UPD_REPO = 'catcar727/BildWerk';
 const LS = {
@@ -230,7 +230,7 @@ $('#addText').addEventListener('click', () => {
 
 /* Gesten: Foto verschieben/zoomen, Texte ziehen/skalieren */
 const ptrs = new Map();
-let gest = null;
+let gest = null, longT = 0;
 $('#paper').addEventListener('pointerdown', e => {
   $('#paper').setPointerCapture(e.pointerId);
   ptrs.set(e.pointerId, {x: e.clientX, y: e.clientY});
@@ -238,6 +238,17 @@ $('#paper').addEventListener('pointerdown', e => {
     const t = e.target.closest('.tl');
     const ci = t ? -1 : cellAt(e.clientX, e.clientY);
     gest = {layer: t ? S.layers[+t.dataset.i] : null, cell: ci, moved: false, sx: e.clientX, sy: e.clientY};
+    // Langes Drücken auf ein belegtes Feld: auswählen (Text ins Feld, Feld leeren)
+    clearTimeout(longT);
+    if (ci >= 0 && cellPhoto(ci)) {
+      const g0 = gest;
+      longT = setTimeout(() => {
+        if (gest !== g0 || g0.moved || ptrs.size !== 1) return;
+        g0.long = true; selCell = ci; renderCells(); renderColOpts();
+        try { navigator.vibrate && navigator.vibrate(18); } catch (x) {}
+        $('#bubble').textContent = 'Feld ' + (ci + 1) + ' ausgewählt – unten: Text ins Feld oder Feld leeren.';
+      }, 480);
+    }
     if (gest.layer) { selLayer = gest.layer; renderLayers(); }
   } else if (ptrs.size === 2 && gest) {
     const [a, b] = [...ptrs.values()];
@@ -274,12 +285,14 @@ $('#paper').addEventListener('pointermove', e => {
 });
 function endPtr(e) {
   if (!ptrs.has(e.pointerId)) return;
+  clearTimeout(longT);
   ptrs.delete(e.pointerId);
   if (ptrs.size === 0 && gest) {
     const g = gest; gest = null;
     if (!g.moved) {
       if (g.layer) openEditor(g.layer, false);
-      else if (g.cell >= 0) { if (cellPhoto(g.cell)) { selCell = selCell === g.cell ? -1 : g.cell; renderCells(); renderColOpts(); } else pickCell(g.cell); }
+      else if (g.long) { /* ausgewählt per langem Drücken */ }
+      else if (g.cell >= 0) { if (selCell >= 0) { selCell = -1; renderCells(); renderColOpts(); } pickCell(g.cell); }
       else if (!photo && !colOn()) pickPhoto();
       else if (selLayer) { selLayer = null; renderLayers(); }
     } else if (g.layer) renderLayerList();
@@ -379,7 +392,7 @@ function renderColOpts() {
     : `<button class="std ${!COL.gapColor ? 'on' : ''}" data-gc="0">Durchsichtig</button>`).join('');
   $('#cellTools').hidden = !cellPhoto(selCell);
   const free = colRects().filter((r, i) => !cellPhoto(i)).length;
-  $('#colHint').textContent = (free ? 'Tippe auf ein Feld mit +, um ein Foto einzusetzen. ' : '') + 'Dein Hauptfoto ist das Hintergrundbild – es scheint in leeren Feldern durch, mit „Durchsichtig“ auch in den Fugen. Feld antippen zum Auswählen.';
+  $('#colHint').textContent = 'Feld antippen: Foto einsetzen oder austauschen. Ziehen verschiebt, zwei Finger zoomen. Lange drücken: Text ins Feld oder Feld leeren. Dein Hauptfoto ist das Hintergrundbild – es scheint in leeren Feldern durch, mit „Durchsichtig“ auch in den Fugen.';
 }
 $('#layouts').addEventListener('click', e => {
   const b = e.target.closest('[data-lay]'); if (!b) return;
@@ -941,6 +954,7 @@ const INTRO = [
   {art: 'feedback', t: 'Feedback & Updates', p: 'Unten in der Leiste: Bild, Drucker, Feedback und Einstellungen. Neue Versionen findet BildWerk bei jedem Öffnen selbst.'}
 ];
 const NEWS = [
+  {v: '1.18', art: 'frames', t: 'Fotos schneller tauschen', p: 'In einer Collage tippst du einfach auf ein Bild, um es auszutauschen. Lange drücken wählt das Feld aus – für „Text ins Feld“ oder „Feld leeren“.'},
   {v: '1.17', art: 'frames', t: 'Eigene Rahmenfarbe', p: 'Unter den Rahmen und im Rahmentext-Editor: 17 Farben für jeden Rahmen – auch für die Weihnachtsrahmen mit weichem Übergang. „Original“ stellt die Farbe des Rahmens wieder her.'},
   {v: '1.17', art: 'text', t: 'Mehr Spielraum bei der Größe', p: 'Der Rahmentext lässt sich jetzt von 30 bis 250 % einstellen und darf beim Vergrößern bis fast an den Papierrand wachsen.'},
   {v: '1.16', art: 'print', t: 'Papier-Zähler', p: 'Nach dem Einlegen „Neu eingelegt“ antippen – BildWerk zählt jeden Druck herunter, warnt vor dem letzten Blatt und fragt, wenn eine Kopie mehr gedruckt werden soll als Papier da ist. Paketgröße unter „Drucker“, beim Pearl 10 Blatt. Der Pearl druckt jetzt bis zu 10 Kopien auf einmal.'},

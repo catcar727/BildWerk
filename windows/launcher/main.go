@@ -34,7 +34,7 @@ var payload []byte
 //go:embed icon.ico
 var icon []byte
 
-var version = "1.0"
+var version = "1.1"
 
 const createNoWindow = 0x08000000
 

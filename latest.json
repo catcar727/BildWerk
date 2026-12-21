@@ -1,11 +1,11 @@
 {
   "app": "BildWerk",
   "package": "de.hitzler.bildwerk",
-  "version": "1.17",
-  "versionCode": 18,
-  "url": "https://raw.githubusercontent.com/catcar727/BildWerk/main/apk/bildwerk-1.17-release.apk",
+  "version": "1.18",
+  "versionCode": 19,
+  "url": "https://raw.githubusercontent.com/catcar727/BildWerk/main/apk/bildwerk-1.18-release.apk",
   "size": 2123075,
-  "sha256": "534c3f641e8cc986fbc60c5c88f48a0a1e8ed36279e68bbdebaf9ff9a419dfe0",
-  "date": "2026-12-03",
-  "notes": "Neu: eigene Rahmenfarbe für jeden Rahmen (unter den Rahmen und im Rahmentext-Editor). Rahmentext jetzt 30–250 % und darf beim Vergrößern bis fast an den Papierrand wachsen; Zierlinien weichen großem Text aus."
+  "sha256": "38dedd00f9a1414ab9493c80533ca3f89457a96d676db93907b989e885d99493",
+  "date": "2026-12-21",
+  "notes": "Neu: In Collagen ein Bild einfach antippen, um es auszutauschen. Lange drücken wählt das Feld aus (Text ins Feld, Feld leeren)."
 }
