@@ -88,7 +88,7 @@ public class MainActivity extends Activity {
     final ExecutorService poll = Executors.newSingleThreadExecutor();
     final Object drawLock = new Object();
     SharedPreferences prefs;
-    String version = "1.18";
+    String version = "1.19";
     long versionCode = 10;
 
     // Foto
@@ -177,9 +177,12 @@ public class MainActivity extends Activity {
         float d = getResources().getDisplayMetrics().density;
         android.graphics.Insets i = ins.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
         android.graphics.Insets ime = ins.getInsets(WindowInsets.Type.ime());
-        int top = i.top, bot = Math.max(i.bottom, ime.bottom);
+        // Systemleisten und Tastatur getrennt: --sab bleibt fest, --kb ist die Tastaturhöhe darüber
+        int top = i.top, bot = i.bottom, kb = Math.max(0, ime.bottom - i.bottom);
         js("document.documentElement.style.setProperty('--sat','" + Math.round(top / d) + "px');"
-                + "document.documentElement.style.setProperty('--sab','" + Math.round(bot / d) + "px')");
+                + "document.documentElement.style.setProperty('--sab','" + Math.round(bot / d) + "px');"
+                + "document.documentElement.style.setProperty('--kb','" + Math.round(kb / d) + "px');"
+                + "window.onIme&&onIme(" + Math.round(kb / d) + ")");
     }
 
     void js(String code) { h.post(() -> { if (web != null) web.evaluateJavascript(code, null); }); }

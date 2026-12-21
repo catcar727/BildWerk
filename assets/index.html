@@ -25,8 +25,9 @@
 
 <main>
   <!-- ===== BILD ===== -->
-  <section id="v-bild" class="view active">
-    <div class="hero">
+  <section id="v-bild" class="view active studio">
+    <!-- Statuszeile: Polli + Rückgängig/Wiederholen -->
+    <div class="sbar">
       <svg id="polli" viewBox="0 0 120 120" aria-label="Polli">
         <g class="body">
           <rect class="frame" x="22" y="14" width="76" height="92" rx="7"/>
@@ -40,10 +41,12 @@
           <text class="zz" x="94" y="16">z</text>
         </g>
       </svg>
-      <div><div class="say-t" id="sayT">—</div><div class="say-s" id="sayS"></div></div>
+      <div class="sbar-t"><b id="sayT">—</b><span id="bubble"></span><span id="sayS"></span></div>
+      <button class="ring-btn small" id="undoBtn" aria-label="Rückgängig" disabled><svg viewBox="0 0 24 24"><path d="M9 7L4 12l5 5"/><path d="M4 12h10a6 6 0 0 1 0 12"/></svg></button>
+      <button class="ring-btn small" id="redoBtn" aria-label="Wiederholen" disabled><svg viewBox="0 0 24 24"><path d="M15 7l5 5-5 5"/><path d="M20 12H10a6 6 0 0 0 0 12"/></svg></button>
     </div>
-    <div id="bubble"></div>
 
+    <!-- Bühne: das Bild bleibt immer gleich groß -->
     <div id="stage">
       <div id="paper">
         <img id="lBack" alt="">
@@ -54,53 +57,69 @@
         <div id="loadingPh" hidden>Foto wird geladen …</div>
       </div>
     </div>
-    <div class="chips tools" id="tools">
-      <button class="chip" data-t="pick">Foto wählen</button>
-      <button class="chip" data-t="orient">Hochformat</button>
-      <button class="chip" data-t="fit">Füllen</button>
-      <button class="chip" data-t="auto">Automatisch</button>
-    </div>
-    <div class="hint" id="hint">Ziehen verschiebt das Foto, zwei Finger zoomen. Texte direkt antippen oder verschieben.</div>
 
-    <div class="sec"><h2>Papier <span class="muted" id="paperNote"></span></h2><div class="chips" id="formats"></div></div>
-
-    <div class="sec"><h2>Aufteilung <span class="muted" id="colName"></span></h2>
-      <div class="chips row" id="layouts"></div>
-      <div id="colOpts" hidden>
-        <div class="fb-l">Fuge</div><div class="chips" id="gaps"></div>
-        <div class="fb-l">Fugenfarbe</div><div class="dots" id="gapCols"></div>
-        <div class="btns" id="cellTools" hidden style="margin-top:14px">
-          <button class="btn" data-c="text">Text ins Feld</button><button class="btn" data-c="clear">Feld leeren</button>
+    <!-- Werkzeug-Leisten: immer nur eine sichtbar -->
+    <div id="panels">
+      <div class="panel" data-panel="1">
+        <div class="chips strip" id="tools">
+          <button class="chip" data-t="pick">Foto wählen</button>
+          <button class="chip" data-t="orient">Hochformat</button>
+          <button class="chip" data-t="fit">Füllen</button>
+          <button class="chip" data-t="auto">Automatisch</button>
         </div>
-        <div class="note" id="colHint"></div>
+        <div class="hint" id="hint">Ziehen verschiebt das Foto, zwei Finger zoomen. Texte im Bild direkt antippen.</div>
+      </div>
+      <div class="panel" data-panel="2" hidden>
+        <div class="chips strip" id="layouts"></div>
+        <div id="colOpts" hidden>
+          <div class="strip-row"><span class="lbl">Fuge</span><div class="chips strip" id="gaps"></div></div>
+          <div class="strip-row"><span class="lbl">Farbe</span><div class="dots strip" id="gapCols"></div></div>
+          <div class="btns" id="cellTools" hidden>
+            <button class="btn" data-c="text">Text ins Feld</button><button class="btn" data-c="clear">Feld leeren</button>
+          </div>
+          <div class="hint" id="colHint"></div>
+        </div>
+      </div>
+      <div class="panel" data-panel="3" hidden>
+        <div class="chips strip" id="cats"></div>
+        <div class="thumbs strip" id="thumbs"></div>
+        <div class="strip-row"><span class="lbl">Farbe</span><div class="dots strip" id="frameCols"></div></div>
+        <div id="capSec">
+          <input id="cap" type="hidden">
+          <button class="capbtn" id="capStyle"><span class="lbl">Rahmentext</span><b id="capShow"></b><i>✎</i></button>
+          <button class="wline" id="wline" hidden></button>
+        </div>
+        <div class="hint"><span id="frameName"></span></div>
+      </div>
+      <div class="panel" data-panel="4" hidden>
+        <div class="chips strip" id="textChips"></div>
+        <div id="layerList" hidden></div>
+        <div class="hint">Texte im Bild direkt antippen zum Ändern, ziehen zum Verschieben, mit zwei Fingern vergrößern.</div>
+        <button class="btn" id="addText" hidden>Text hinzufügen</button>
+      </div>
+      <div class="panel" data-panel="5" hidden>
+        <div class="strip-row"><span class="lbl">Papier</span><div class="chips strip" id="formats"></div><span class="muted" id="paperNote" hidden></span></div>
+        <div class="set" id="paperRow"><div class="l">Papier im Drucker<small id="paperLeft">Noch nicht gezählt</small></div><button class="btn" id="paperNew">Neu eingelegt</button></div>
+        <div class="upd-bar paperbar" id="paperBar"><i id="paperFill"></i></div>
+        <div class="printrow">
+          <div class="step"><button id="cMinus" aria-label="Weniger">−</button><b id="copies">1</b><button id="cPlus" aria-label="Mehr">+</button></div>
+          <button class="btn solid" id="printBtn">Drucken</button>
+        </div>
+        <small class="muted" id="copiesNote"></small>
+        <div class="upd-bar" id="prBar" hidden><i id="prFill"></i></div>
+        <div class="prstate" id="prState"></div>
+        <div class="pair"><button class="btn" id="shareBtn">Teilen</button><button class="btn" id="saveBtn">In Galerie speichern</button></div>
       </div>
     </div>
 
-    <div class="sec"><h2>Rahmen <span class="muted" id="frameName"></span></h2>
-      <div class="chips row" id="cats"></div>
-      <div class="thumbs" id="thumbs"></div>
-      <div class="fb-l">Rahmenfarbe</div><div class="dots" id="frameCols"></div>
-    </div>
-
-    <div class="sec" id="capSec"><h2>Rahmentext</h2>
-      <div class="capline"><input id="cap" type="text" placeholder="Text im Rahmen" autocomplete="off"><button class="btn" id="capStyle">Stil</button></div>
-      <button class="wline" id="wline" hidden></button>
-    </div>
-
-    <div class="sec"><h2>Eigene Texte <span class="muted" id="layerCount"></span></h2>
-      <div id="layerList"></div>
-      <button class="btn" id="addText">Text hinzufügen</button>
-    </div>
-
-    <div class="sec"><h2>Ausgabe</h2>
-      <div class="set" id="paperRow"><div class="l">Papier im Drucker<small id="paperLeft">Noch nicht gezählt</small></div><button class="btn" id="paperNew">Neu eingelegt</button></div>
-      <div class="upd-bar paperbar" id="paperBar"><i id="paperFill"></i></div>
-      <div class="set"><div class="l">Anzahl<small id="copiesNote">Kopien pro Druck</small></div>
-        <div class="step"><button id="cMinus" aria-label="Weniger">−</button><b id="copies">1</b><button id="cPlus" aria-label="Mehr">+</button></div></div>
-      <button class="btn solid wide" id="printBtn">Drucken</button>
-      <div class="upd-bar" id="prBar" hidden><i id="prFill"></i></div>
-      <div class="prstate" id="prState"></div>
-      <div class="pair"><button class="btn" id="shareBtn">Teilen</button><button class="btn" id="saveBtn">In Galerie speichern</button></div>
+    <!-- nächster Schritt + nummerierte Werkzeuge -->
+    <div class="nextrow"><button class="next" id="nextBtn"></button></div>
+    <div id="steps">
+      <button data-s="1"><i>1</i>Foto</button>
+      <button data-s="2"><i>2</i>Felder</button>
+      <button data-s="3"><i>3</i>Rahmen</button>
+      <button data-s="4"><i>4</i>Text</button>
+      <button data-s="5"><i>5</i>Drucken</button>
     </div>
   </section>
 
@@ -125,20 +144,29 @@
 <div id="sheet" class="sheet" hidden><div class="sheet-in"><div class="sheet-h"><b id="sheetTitle"></b><button class="ring-btn small" id="sheetClose" aria-label="Schließen"><svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div><div id="sheetBody"></div></div></div>
 
 <!-- Text-Editor -->
-<div id="ed" class="sheet" hidden><div class="sheet-in">
-  <div class="sheet-h"><b id="edTitle">Text</b><button class="ring-btn small" id="edClose" aria-label="Fertig"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></button></div>
-  <textarea id="edText" rows="2" placeholder="Dein Text"></textarea>
-  <div class="fb-l">Schriftgröße <span class="muted" id="edSizeV"></span></div>
-  <div class="sizerow"><button class="szb" id="edSmaller" aria-label="Kleiner">A−</button><input type="range" id="edSize" min="3" max="45" step="0.5"><button class="szb big" id="edBigger" aria-label="Größer">A+</button></div>
-  <div class="fb-l">Schrift</div><div class="chips" id="edFonts"></div>
-  <div class="fb-l">Schriftfarbe</div><div class="dots" id="edColors"></div>
-  <div id="edFrameBox"><div class="fb-l">Rahmenfarbe</div><div class="dots" id="edFrame"></div></div>
-  <div id="edMore">
-    <div class="fb-l">Effekt</div><div class="chips" id="edFx"></div>
-    <div class="fb-l">Drehung <span class="muted" id="edRotV"></span></div><input type="range" id="edRot" min="-45" max="45" step="1">
+<div id="ed" class="dock" hidden>
+  <div class="dock-tabs" id="edTabs">
+    <b id="edTitle">Text</b>
+    <button data-tab="font" class="on">Schrift</button><button data-tab="color">Farbe</button><button data-tab="size">Größe</button><button data-tab="fx" id="edFxTab">Stil</button><button data-tab="frame" id="edFrameTab">Rahmen</button>
   </div>
-  <div class="pair"><button class="btn" id="edDel">Löschen</button><button class="btn solid" id="edDone">Fertig</button></div>
-</div></div>
+  <div class="dock-pane" data-tab="font"><div class="chips strip" id="edFonts"></div></div>
+  <div class="dock-pane" data-tab="color" hidden><div class="dots strip" id="edColors"></div></div>
+  <div class="dock-pane" data-tab="size" hidden>
+    <div class="sizerow"><button class="szb" id="edSmaller" aria-label="Kleiner">A−</button><input type="range" id="edSize" min="3" max="45" step="0.5"><button class="szb big" id="edBigger" aria-label="Größer">A+</button><span class="muted szv" id="edSizeV"></span></div>
+  </div>
+  <div class="dock-pane" data-tab="fx" hidden>
+    <div id="edMore">
+      <div class="chips strip" id="edFx"></div>
+      <div class="sizerow"><span class="lbl">Drehung</span><input type="range" id="edRot" min="-45" max="45" step="1"><span class="muted szv" id="edRotV"></span></div>
+    </div>
+  </div>
+  <div class="dock-pane" data-tab="frame" hidden><div id="edFrameBox"><div class="dots strip" id="edFrame"></div></div></div>
+  <div class="dock-input">
+    <button class="ring-btn small" id="edDel" aria-label="Text löschen"><svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12"/></svg></button>
+    <textarea id="edText" rows="1" placeholder="Dein Text"></textarea>
+    <button class="ring-btn small done" id="edDone" aria-label="Fertig"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></button>
+  </div>
+</div>
 
 <div id="toast"></div>
 

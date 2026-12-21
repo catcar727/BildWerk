@@ -3,7 +3,7 @@
 const N = window.N || null;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const VER = N ? N.version() : '1.18';
+const VER = N ? N.version() : '1.19';
 const VCODE = N ? +N.versionCode() : 10;
 const UPD_REPO = 'catcar727/BildWerk';
 const LS = {
@@ -103,6 +103,8 @@ function renderHero(msg) {
   $('#mouth').setAttribute('d', mouth);
   if (msg !== undefined) $('#bubble').textContent = msg;
 }
+let bubT = 0;
+new MutationObserver(() => { clearTimeout(bubT); if ($('#bubble').textContent) bubT = setTimeout(() => { $('#bubble').textContent = ''; }, 7000); }).observe($('#bubble'), {childList: true, characterData: true, subtree: true});
 $('#polli').addEventListener('click', () => {
   const f = $('#polli'); f.classList.remove('poke'); void f.getBoundingClientRect(); f.classList.add('poke');
   $('#bubble').textContent = TIPS[Math.floor(Math.random() * TIPS.length)];
@@ -119,7 +121,7 @@ function paperPx() {
 function layout() {
   const [PW, PH] = paperPx();
   const st = $('#stage');
-  const maxW = st.clientWidth || 320, maxH = Math.max(compact ? 170 : 220, window.innerHeight * (compact ? 0.34 : 0.5));
+  const cs = getComputedStyle(st), maxW = Math.max(120, (st.clientWidth || 320) - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)), maxH = Math.max(110, (st.clientHeight || 300) - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom));
   let dw = maxW, dh = maxW * PH / PW;
   if (dh > maxH) { dh = maxH; dw = maxH * PW / PH; }
   dw = Math.round(dw); dh = Math.round(dh);
@@ -217,16 +219,17 @@ function renderLayers() {
 }
 function updateLayer(l) { const i = S.layers.indexOf(l); const el = $('#layers').children[i]; if (el) styleLayer(el, l); }
 function renderLayerList() {
-  $('#layerCount').textContent = S.layers.length ? S.layers.length + (S.layers.length === 1 ? ' Text' : ' Texte') : '';
+  renderTextChips();
   $('#layerList').innerHTML = S.layers.length ? S.layers.map((l, i) =>
     `<div class="lrow" data-i="${i}"><div class="n" style="font-family:'f${l.font}'">${esc((l.text || '(leer)').replace(/\n/g, ' '))}</div><div class="m">${esc((FONTS[l.font] || [''])[0])} · ${FX[l.effect]}</div><button class="btn" data-ed="${i}">Bearbeiten</button></div>`).join('')
     : '<div class="note" style="margin:0 0 4px">Freie Texte in 49 Schriften – zum Beispiel ein Name, ein Datum oder ein Spruch.</div>';
 }
 $('#layerList').addEventListener('click', e => { const b = e.target.closest('[data-ed]'); if (b) openEditor(S.layers[+b.dataset.ed], false); });
-$('#addText').addEventListener('click', () => {
+function addText() {
   const l = {text: 'Dein Text', font: 1, color: 0xFFFFFFFF, effect: 1, size: 11, x: .5, y: .2, rot: 0};
   S.layers.push(l); renderLayers(); openEditor(l, true);
-});
+}
+$('#addText').addEventListener('click', addText);
 
 /* Gesten: Foto verschieben/zoomen, Texte ziehen/skalieren */
 const ptrs = new Map();
@@ -301,24 +304,7 @@ function endPtr(e) {
 $('#paper').addEventListener('pointerup', endPtr);
 $('#paper').addEventListener('pointercancel', endPtr);
 
-/* Beim Scrollen bleibt das Foto oben stehen – etwas kleiner, damit Platz für die Einstellungen bleibt */
-let compact = false, editing = false;
-(() => {
-  const v = $('#v-bild'), st = $('#stage');
-  let lock = false;
-  v.addEventListener('scroll', () => {
-    if (lock) return;
-    const stuck = st.getBoundingClientRect().top <= v.getBoundingClientRect().top + parseFloat(getComputedStyle(v).paddingTop) + 1 && v.scrollTop > 40;
-    st.classList.toggle('stuck', stuck);
-    // Hysterese, damit es an der Grenze nicht hin- und herspringt
-    const want = editing || (compact ? v.scrollTop > 120 : v.scrollTop > 220);
-    if (want !== compact && !gest) {
-      compact = want; lock = true;
-      layout();
-      requestAnimationFrame(() => { lock = false; });
-    }
-  }, {passive: true});
-})();
+let editing = false;
 
 /* ---------- Collage ---------- */
 function colRects() {
@@ -375,7 +361,6 @@ function pickCell(i) { if (N) N.pickCellPhoto(i); else toast('Fotoauswahl geht n
 window.onCellPhoto = o => {
   $('#loadingPh').hidden = true;
   const old = COL.cells[o.slot];
-  if (old && old.id >= 0 && N) N.dropPic(old.id);
   COL.cells[o.slot] = {id: o.id, w: o.w, h: o.h, zoom: 1, cx: o.cx, cy: o.cy};
   clampCell(o.slot); renderCells(); renderHero(); renderColOpts();
   const next = colRects().findIndex((r, i) => !cellPhoto(i));
@@ -384,7 +369,6 @@ window.onCellPhoto = o => {
 const layIcon = l => `<svg viewBox="0 0 16 22">${l.c.map(r => `<rect x="${1 + r[0] * 14}" y="${1 + r[1] * 20}" width="${r[2] * 14}" height="${r[3] * 20}"/>`).join('')}</svg>`;
 function renderColOpts() {
   $('#layouts').innerHTML = LAYOUTS.map(l => `<button class="chip ${l.id === COL.id ? 'on' : ''}" data-lay="${l.id}"><span class="lay">${layIcon(l)}${esc(l.n)}</span></button>`).join('');
-  $('#colName').textContent = colOn() ? (LAYOUTS.find(l => l.id === COL.id) || {}).n : '';
   $('#colOpts').hidden = !colOn();
   if (!colOn()) return;
   $('#gaps').innerHTML = GAPS.map(g => `<button class="chip ${g[1] === COL.gap ? 'on' : ''}" data-gap="${g[1]}">${g[0]}</button>`).join('');
@@ -408,7 +392,7 @@ $('#colOpts').addEventListener('click', e => {
   else if (ct && selCell >= 0) {
     const i = selCell;
     if (ct.dataset.c === 'swap') return pickCell(i);
-    if (ct.dataset.c === 'clear') { const c = COL.cells[i]; if (c && N) N.dropPic(c.id); COL.cells[i] = null; selCell = -1; }
+    if (ct.dataset.c === 'clear') { const c = COL.cells[i]; COL.cells[i] = null; selCell = -1; }
     if (ct.dataset.c === 'text') {
       const r = colRects()[i], wx = geo.win[0] + (r[0] + r[2] / 2) * (geo.win[2] - geo.win[0]), wy = geo.win[1] + (r[1] + r[3] / 2) * (geo.win[3] - geo.win[1]);
       const l = {text: 'Text', font: 1, color: 0xFFFFFFFF, effect: 1, size: Math.max(5, 11 * Math.sqrt(r[2] * r[3])), x: wx, y: wy, rot: 0};
@@ -521,7 +505,7 @@ function selectFrame(k) {
 function renderCap() {
   const f = frameBy(S.kind);
   $('#capSec').hidden = !f.t;
-  if (document.activeElement !== $('#cap')) $('#cap').value = S.text;
+  $('#cap').value = S.text; $('#capShow').textContent = S.text || 'antippen zum Schreiben'; renderTextChips();
   const wl = $('#wline');
   wl.hidden = !f.w;
   if (f.w) {
@@ -584,32 +568,36 @@ function openEditor(l, isNew) {
   const cap = !l;
   $('#edTitle').textContent = cap ? 'Rahmentext' : (isNew ? 'Neuer Text' : 'Text bearbeiten');
   $('#edText').value = cap ? S.text : l.text;
-  $('#edMore').hidden = cap;
-  $('#edFrameBox').hidden = !cap;
+  $('#edFxTab').hidden = cap;
+  $('#edFrameTab').hidden = !cap;
   if (cap) $('#edFrame').innerHTML = frameDots();
   $('#edDel').hidden = cap;
   if (!cap) { selLayer = l; renderLayers(); }
   edRender();
   $('#ed').hidden = false;
+  edTab('font');
   pinPhoto();
+  autoGrow();
+  if (isNew || cap && !S.text) { const t = $('#edText'); t.focus(); t.select(); }
 }
-/* Bild oben festhalten, Editor bekommt den Rest des Bildschirms */
+/* Bild bleibt stehen, das Dock sitzt über der Tastatur */
 function pinPhoto() {
   editing = true;
   if (view !== 'bild') show('bild');
-  const v = $('#v-bild'), st = $('#stage');
-  if (!compact) { compact = true; layout(); }
-  const pad = parseFloat(getComputedStyle(v).paddingTop) || 0;
-  const target = st.offsetTop - pad;
-  if (v.scrollTop < target) v.scrollTop = target;
-  requestAnimationFrame(fitEditor);
+  document.body.classList.add('editing');
+  requestAnimationFrame(dockSize);
 }
-function fitEditor() {
-  if ($('#ed').hidden) return;
-  const bottom = $('#stage').getBoundingClientRect().bottom;
-  const avail = Math.max(260, window.innerHeight - bottom - 6);
-  document.documentElement.style.setProperty('--edMax', avail + 'px');
+function dockSize() {
+  const d = $('#ed'); if (d.hidden) return;
+  document.documentElement.style.setProperty('--dockH', d.offsetHeight + 'px');
+  layout();
 }
+function edTab(t) {
+  $$('#edTabs [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  $$('#ed .dock-pane').forEach(p => p.hidden = p.dataset.tab !== t);
+  requestAnimationFrame(dockSize);
+}
+$('#edTabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) edTab(b.dataset.tab); });
 function edRender() {
   const cap = !edLayer;
   const font = cap ? S.capFont : edLayer.font, color = cap ? S.capColor : edLayer.color;
@@ -630,7 +618,9 @@ function edApply() {
   if (edLayer) { updateLayer(edLayer); renderLayerList(); }
   else { LS.set('capText', S.text); refreshFrame(false); renderCap(); }
 }
+function autoGrow() { const t = $('#edText'); t.style.height = 'auto'; t.style.height = Math.min(96, t.scrollHeight + 2) + 'px'; requestAnimationFrame(dockSize); }
 $('#edText').addEventListener('input', e => {
+  autoGrow();
   if (edLayer) edLayer.text = e.target.value; else { S.text = e.target.value; S.edited = true; }
   edApply();
 });
@@ -659,8 +649,7 @@ $('#edSize').addEventListener('input', e => setSize(+e.target.value));
 $('#edSmaller').addEventListener('click', () => setSize(edLayer ? edLayer.size - 1 : S.capScale * 100 - 10));
 $('#edBigger').addEventListener('click', () => setSize(edLayer ? edLayer.size + 1 : S.capScale * 100 + 10));
 $('#edRot').addEventListener('input', e => { edLayer.rot = +e.target.value; $('#edRotV').textContent = Math.round(edLayer.rot) + '°'; edApply(); });
-function closeEditor() { editing = false; $('#ed').hidden = true; selLayer = null; renderLayers(); if (!edLayer) refreshFrame(true); }
-$('#edClose').addEventListener('click', closeEditor);
+function closeEditor() { editing = false; $('#edText').blur(); $('#ed').hidden = true; document.body.classList.remove('editing'); selLayer = null; renderLayers(); if (!edLayer) { refreshFrame(true); renderCap(); } requestAnimationFrame(layout); }
 $('#edDone').addEventListener('click', closeEditor);
 $('#edDel').addEventListener('click', () => {
   const i = S.layers.indexOf(edLayer); if (i >= 0) S.layers.splice(i, 1);
@@ -870,6 +859,7 @@ function show(v) {
   if (v === 'prn') renderPrinter();
   if (v === 'set') renderSettings();
   if (v === 'bild') { requestAnimationFrame(layout); renderHero(); }
+  else if (!$('#ed').hidden) closeEditor();
 }
 $('#nav').addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (b) show(b.dataset.v); });
 
@@ -954,6 +944,9 @@ const INTRO = [
   {art: 'feedback', t: 'Feedback & Updates', p: 'Unten in der Leiste: Bild, Drucker, Feedback und Einstellungen. Neue Versionen findet BildWerk bei jedem Öffnen selbst.'}
 ];
 const NEWS = [
+  {v: '1.19', art: 'frames', t: 'Neues Studio in 5 Schritten', p: 'Das Bild bleibt jetzt immer gleich groß stehen. Unten führen dich die Schritte ① Foto ② Felder ③ Rahmen ④ Text ⑤ Drucken – „Weiter“ schlägt jeweils den nächsten vor.'},
+  {v: '1.19', art: 'text', t: 'Schreiben direkt über der Tastatur', p: 'Die Eingabezeile sitzt jetzt direkt über der Tastatur, das Bild bleibt darüber sichtbar. Schrift, Farbe, Größe und Stil wechselst du über die Reiter im Editor.'},
+  {v: '1.19', art: 'frames', t: 'Rückgängig und Wiederholen', p: 'Mit den Pfeilen oben rechts machst du Änderungen am Bild rückgängig – Rahmen, Texte, Collage, Ausschnitt – und stellst sie wieder her.'},
   {v: '1.18', art: 'frames', t: 'Fotos schneller tauschen', p: 'In einer Collage tippst du einfach auf ein Bild, um es auszutauschen. Lange drücken wählt das Feld aus – für „Text ins Feld“ oder „Feld leeren“.'},
   {v: '1.17', art: 'frames', t: 'Eigene Rahmenfarbe', p: 'Unter den Rahmen und im Rahmentext-Editor: 17 Farben für jeden Rahmen – auch für die Weihnachtsrahmen mit weichem Übergang. „Original“ stellt die Farbe des Rahmens wieder her.'},
   {v: '1.17', art: 'text', t: 'Mehr Spielraum bei der Größe', p: 'Der Rahmentext lässt sich jetzt von 30 bis 250 % einstellen und darf beim Vergrößern bis fast an den Papierrand wachsen.'},
@@ -1143,10 +1136,107 @@ window.onResume = () => {
   N && N.pushConn();
   setTimeout(() => { if (!resumePendingUpdate()) checkUpdate(false); }, 800);
 };
-window.addEventListener('resize', () => { if (view === 'bild') layout(); requestAnimationFrame(fitEditor); });
+window.addEventListener('resize', () => { if (view === 'bild') layout(); });
 
 /* ---------- Start ---------- */
+/* ---------- Studio: Schritte ①–⑤ ---------- */
+const STEPS = ['Foto', 'Felder', 'Rahmen', 'Text', 'Drucken'];
+let step = 1;
+const stepDone = n => n === 1 ? hasContent() : n === 2 ? colOn() : n === 3 ? S.kind !== 0 || !!S.frameColor : n === 4 ? S.layers.length > 0 || (!!frameBy(S.kind).t && S.edited) : false;
+function setStep(n) {
+  step = n;
+  $$('#panels .panel').forEach(p => p.hidden = +p.dataset.panel !== n);
+  $('#panels').scrollTop = 0;
+  renderSteps();
+  if (n === 4) renderTextChips();
+  if (n === 3) requestAnimationFrame(() => { const on = $('#thumbs .th.on'); if (on) on.scrollIntoView({inline: 'center', block: 'nearest'}); });
+}
+function renderSteps() {
+  $$('#steps [data-s]').forEach(b => { const n = +b.dataset.s; b.classList.toggle('on', n === step); b.classList.toggle('done', n !== step && stepDone(n)); });
+  const nb = $('#nextBtn');
+  nb.hidden = step >= 5;
+  if (step < 5) nb.textContent = 'Weiter: ' + STEPS[step] + ' ›';
+}
+$('#steps').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (b) setStep(+b.dataset.s); });
+$('#nextBtn').addEventListener('click', () => setStep(Math.min(5, step + 1)));
+
+/* Texte als Chips: antippen = bearbeiten */
+function renderTextChips() {
+  const box = $('#textChips'); if (!box) return;
+  const f = frameBy(S.kind);
+  let h = S.layers.map((l, i) => `<button class="chip" data-tc="${i}" style="font-family:'f${l.font}'">${esc((l.text || '(leer)').replace(/\n/g, ' '))}</button>`).join('');
+  if (f.t) h += `<button class="chip" data-tc="cap">Rahmentext: ${esc(S.text || '–')}</button>`;
+  h += `<button class="chip add" data-tc="new">+ Neuer Text</button>`;
+  box.innerHTML = h;
+}
+$('#textChips').addEventListener('click', e => {
+  const b = e.target.closest('[data-tc]'); if (!b) return;
+  const v = b.dataset.tc;
+  if (v === 'new') addText(); else if (v === 'cap') openEditor(null, false); else openEditor(S.layers[+v], false);
+});
+
+/* Tastatur: Höhe kommt aus Android (onIme), im Browser über visualViewport */
+/* Falls das System die Ansicht schon selbst verkleinert, nur den Rest anheben (nie doppelt) */
+let baseH = window.innerHeight;
+window.onIme = kb => {
+  if (kb <= 0) baseH = Math.max(window.innerHeight, kb === 0 ? window.innerHeight : baseH);
+  const shrunk = Math.max(0, baseH - window.innerHeight);
+  if (N && !window.DESKTOP) { kb = Math.max(0, kb - shrunk); document.documentElement.style.setProperty('--kb', kb + 'px'); }
+  document.body.classList.toggle('kb', kb > 40 || shrunk > 120);
+  requestAnimationFrame(() => { dockSize(); if (!editing) layout(); });
+};
+if (!N || window.DESKTOP) {
+  const vv = window.visualViewport;
+  if (vv) vv.addEventListener('resize', () => { const kb = Math.max(0, Math.round(window.innerHeight - vv.height)); document.documentElement.style.setProperty('--kb', kb + 'px'); onIme(kb); });
+}
+if (window.ResizeObserver) new ResizeObserver(() => { if (view === 'bild') layout(); }).observe($('#stage'));
+
+/* ---------- Rückgängig / Wiederholen ---------- */
+const hist = []; let hIdx = -1, hT = 0, hApplying = false;
+function snap() {
+  return JSON.stringify({
+    s: {kind: S.kind, text: S.text, capFont: S.capFont, capColor: S.capColor, capScale: S.capScale, frameColor: S.frameColor, edited: S.edited,
+      zoom: S.zoom, cx: S.cx, cy: S.cy, fit: S.fit, landscape: S.landscape, layers: S.layers, fmt: S.fmt, cat: S.cat},
+    c: {id: COL.id, gap: COL.gap, gapColor: COL.gapColor, cells: COL.cells}
+  });
+}
+function record() {
+  if (hApplying || gest) return;
+  const x = snap();
+  if (hist[hIdx] === x) return;
+  hist.splice(hIdx + 1); hist.push(x);
+  if (hist.length > 40) hist.shift();
+  hIdx = hist.length - 1;
+  undoUi();
+}
+const recordSoon = () => { clearTimeout(hT); hT = setTimeout(record, 400); };
+function undoUi() { $('#undoBtn').disabled = hIdx <= 0; $('#redoBtn').disabled = hIdx >= hist.length - 1; renderSteps(); }
+function restore(i) {
+  clearTimeout(hT);
+  if (!$('#ed').hidden) { edLayer = null; closeEditor(); }
+  hApplying = true;
+  const o = JSON.parse(hist[i]);
+  Object.assign(S, o.s); S.layers = o.s.layers;
+  COL.id = o.c.id; COL.gap = o.c.gap; COL.gapColor = o.c.gapColor; COL.cells = o.c.cells;
+  selCell = -1; selLayer = null;
+  LS.set('kind', S.kind); LS.set('capText', S.text); LS.set('capScale', S.capScale); LS.set('frameColor', S.frameColor); LS.set('fmt' + ptype, S.fmt); LS.set('cat', S.cat);
+  LS.set('col', {id: COL.id, gap: COL.gap, gapColor: COL.gapColor});
+  hIdx = i;
+  renderAll();
+  hApplying = false;
+  undoUi();
+}
+function renderAll() {
+  $('#frameName').textContent = frameBy(S.kind).n;
+  renderColOpts(); renderTools(); renderFormats(); renderCats(); renderFrameCols(); renderCap(); layout(); refreshFrame(true); renderHero(); renderPrint(); renderTextChips();
+}
+$('#undoBtn').addEventListener('click', e => { e.stopPropagation(); if (hIdx > 0) { restore(hIdx - 1); toast('Rückgängig'); } });
+$('#redoBtn').addEventListener('click', e => { e.stopPropagation(); if (hIdx < hist.length - 1) { restore(hIdx + 1); toast('Wiederholt'); } });
+['click', 'pointerup', 'input', 'change'].forEach(ev => document.addEventListener(ev, recordSoon, true));
+['onPhoto', 'onCellPhoto'].forEach(fn => { const f = window[fn]; window[fn] = o => { f(o); recordSoon(); }; });
+
 renderColOpts(); renderTools(); renderFormats(); renderPaper(); renderCats(); renderFrameCols(); renderCap(); renderLayers(); renderPrint(); renderHero('');
+setStep(1); record();
 requestAnimationFrame(() => { layout(); refreshFrame(true); renderThumbs(); });
 document.fonts && document.fonts.ready.then(() => renderLayers());
 (() => {
