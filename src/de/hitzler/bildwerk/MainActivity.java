@@ -166,13 +166,18 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ WebView-Grundlagen
 
+    @SuppressWarnings("deprecation")
     void pushInsets(WindowInsets ins) {
         if (ins == null || !ready) return;
         float d = getResources().getDisplayMetrics().density;
-        android.graphics.Insets i = ins.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-        android.graphics.Insets ime = ins.getInsets(WindowInsets.Type.ime());
         // Systemleisten und Tastatur getrennt: --sab bleibt fest, --kb ist die Tastaturhöhe darüber
-        int top = i.top, bot = i.bottom, kb = Math.max(0, ime.bottom - i.bottom);
+        int top, bot, kb;
+        if (Build.VERSION.SDK_INT >= 30) {
+            android.graphics.Insets i = ins.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            top = i.top; bot = i.bottom; kb = Math.max(0, ins.getInsets(WindowInsets.Type.ime()).bottom - bot);
+        } else { // Android 10
+            top = ins.getSystemWindowInsetTop(); bot = ins.getStableInsetBottom(); kb = Math.max(0, ins.getSystemWindowInsetBottom() - bot);
+        }
         js("document.documentElement.style.setProperty('--sat','" + Math.round(top / d) + "px');"
                 + "document.documentElement.style.setProperty('--sab','" + Math.round(bot / d) + "px');"
                 + "document.documentElement.style.setProperty('--kb','" + Math.round(kb / d) + "px');"
@@ -570,6 +575,7 @@ public class MainActivity extends Activity {
         }
         if (best != null) { cb.on(best); return; }
         try {
+            if (Build.VERSION.SDK_INT < 30) throw new Exception("erst ab Android 11");
             lm.getCurrentLocation("network", null, getMainExecutor(), l -> {
                 if (l != null) cb.on(l); else { toast("Standort gerade nicht verfügbar – bitte Ort suchen"); call("onHere", null); }
             });

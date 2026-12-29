@@ -1,57 +1,9 @@
 #!/usr/bin/env python3
 """Prüft im Emulator den Umstieg 1.19 (GitHub) -> Direkt 1.20 -> Play bzw. 1.19 -> Play samt Druck auf einen nachgebauten Drucker (drucker.py).
 Aufruf: test.py ueber-direkt|direkt-play   (apks/: alt.apk, direkt.apk, play.apk)"""
-import json, os, re, subprocess, sys, time, urllib.request
-import websocket
+import json, os, re, subprocess, sys, time
 from PIL import Image
-import drucker
-A = 'de.hitzler.bildwerk'; OUT = 'out'; os.makedirs(OUT, exist_ok=True); fehler = []
-def adb(*a, **k): return subprocess.run(['adb', *a], capture_output=True, text=True, timeout=k.get('t', 90)).stdout
-def sh(c): return adb('shell', c)
-def ok(name, wert):
-    print(('OK     ' if wert else 'FEHLER ') + name, flush=True)
-    if not wert: fehler.append(name)
-def bild(n): open(f'{OUT}/{n}.png', 'wb').write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True).stdout)
-
-class Seite:
-    """Spricht mit der WebView (auf google_apis-Emulatoren ist ihr Debug-Anschluss offen)."""
-    def __init__(s):
-        for _ in range(40):
-            pid = sh(f'pidof {A}').strip()
-            if pid and f'webview_devtools_remote_{pid}' in sh('cat /proc/net/unix'):
-                adb('forward', 'tcp:9222', f'localabstract:webview_devtools_remote_{pid}')
-                try:
-                    t = [x for x in json.load(urllib.request.urlopen('http://localhost:9222/json', timeout=5)) if x['type'] == 'page']
-                    s.ws = websocket.create_connection(t[0]['webSocketDebuggerUrl'], suppress_origin=True, timeout=30); s.n = 0; return
-                except Exception as e: print('warte', e)
-            time.sleep(1)
-        raise SystemExit('WebView nicht erreichbar')
-    def js(s, c):
-        s.n += 1; s.ws.send(json.dumps({'id': s.n, 'method': 'Runtime.evaluate', 'params': {'expression': c, 'returnByValue': True, 'awaitPromise': True}}))
-        while True:
-            r = json.loads(s.ws.recv())
-            if r.get('id') == s.n: return r['result'].get('result', {}).get('value', r['result'].get('exceptionDetails'))
-    def warte(s, c, sek=60):
-        for _ in range(sek):
-            if s.js(c): return True
-            time.sleep(1)
-        return False
-
-def start():
-    sh(f'am force-stop {A}'); time.sleep(1); sh(f'am start -W -n {A}/.MainActivity'); p = Seite(); time.sleep(5); return p
-def version(): return re.findall(r'version(?:Name|Code)=(\S+)', sh(f'dumpsys package {A}'))
-def install(f):
-    sh('input keyevent HOME'); time.sleep(1)  # Android 17 öffnet eine App nach dem Update von selbst wieder, wenn sie gerade vorn war
-    r = subprocess.run(['adb', 'install', '-r', f'apks/{f}.apk'], capture_output=True, text=True); ok(f'{f}.apk installiert ({r.stdout.strip()[-60:]}{r.stderr.strip()[-200:]})', 'Success' in r.stdout)
-def darf(*r): [sh(f'pm grant {A} android.permission.{x}') for x in r]
-def tippen(texte, sek=12):
-    """Tippt im Systemfenster auf einen Knopf (Berechtigungsfrage)."""
-    for _ in range(sek):
-        x = sh('uiautomator dump /sdcard/u.xml >/dev/null 2>&1; cat /sdcard/u.xml')
-        m = re.search(r'text="(?:' + texte + r')"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)
-        if m: a, b, c, d = map(int, m.groups()); sh(f'input tap {(a + c) // 2} {(b + d) // 2}'); return True
-        time.sleep(1)
-    return False
+from hilfe import *
 FENSTER = "['news','upd','sheet','fb','ed'].filter(i=>!document.getElementById(i).hidden).join()"
 ZU = "$('#news').hidden||closeNews();$('#upd').hidden||closeUpd();$('#sheet').hidden=true;1"
 STAND = """JSON.stringify({kind:S.kind,text:LS.get('capText'),farbe:S.frameColor,groesse:LS.get('capScale'),col:LS.get('col'),paper:LS.get('paper0'),cfg,ip:LS.get('ip'),
@@ -64,7 +16,7 @@ def ergebnis(p, sek=45): p.warte('window._r', sek); return p.js('window._r')
 def foto(p):
     i = re.search(r'_id=(\d+)', sh('content query --uri content://media/external/images/media --projection _id:_display_name --where "_display_name=\'test.jpg\'"')).group(1)
     p.js('photoDa=false;(()=>{const f=window.onPhoto;window.onPhoto=o=>{window.onPhoto=f;f(o);window.photoDa=true}})();1')
-    sh(f'am start -W -n {A}/.MainActivity -a android.intent.action.VIEW -t image/jpeg -d content://media/external/images/media/{i} --grant-read-uri-permission')
+    sh(f'su shell am start -W -n {A}/.MainActivity -a android.intent.action.VIEW -t image/jpeg -d content://media/external/images/media/{i} --grant-read-uri-permission')
     return p.warte('window.photoDa', 15)
 def drucken(p):
     n = len(drucker.auftraege)
@@ -79,19 +31,25 @@ print('Android', sh('getprop ro.build.version.release').strip(), '· API', sdk)
 sh('settings put global window_animation_scale 0'); sh('svc wifi enable'); sh('svc data disable'); time.sleep(6)
 Image.effect_noise((1600, 1200), 60).convert('RGB').save('test.jpg'); sh('mkdir -p /sdcard/Pictures'); adb('push', 'test.jpg', '/sdcard/Pictures/test.jpg')
 sh('am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/test.jpg'); sh('content call --uri content://media --method scan_volume --arg external_primary'); time.sleep(3)
-install('alt'); print(version()); p = start(); p.js(ZU + ";LS.set('setupDone',true)")
+def protokoll(art, wert, tb):
+    print(''.join(__import__('traceback').format_exception(art, wert, tb))); print('\n'.join([l for l in sh('logcat -d').splitlines() if re.search(A + '|FATAL', l)][-60:]))
+sys.excepthook = protokoll
+# 1.19 stürzt unter Android 10 beim Start immer ab (in 1.20 behoben). Dort deshalb 1.20 in 1.19 einspielen und die Beispieldaten danach setzen.
+install('alt'); print(version()); KAPUTT = sdk < 30
+if KAPUTT: sh(f'am start -W -n {A}/.MainActivity'); time.sleep(6); ok('1.19 stürzt wie bekannt ab', 'FATAL EXCEPTION' in sh('logcat -d')); install('direkt' if sys.argv[1] == 'ueber-direkt' else 'play')
+p = start(); p.js(ZU + ";LS.set('setupDone',true)")
 p.js("""LS.set('ip','10.0.2.2');paper.pack=50;paper.left=33;savePaper();cfg.bubble=false;cfg.autoUpdate=false;saveCfg();setFrameColor(4281558681);
  (()=>{const f=FRAMES.find(f=>f.t&&f.c=='Polaroid');S.kind=f.k;LS.set('kind',f.k);S.text='Urlaub äöü';S.edited=true;LS.set('capText',S.text);S.capScale=1.4;LS.set('capScale',1.4);LS.set('col',{id:COL.id,gap:COL.gap,gapColor:COL.gapColor})})();1""")
-ok('1.19: Foto öffnen', foto(p)); verbinden(p); r = ergebnis(p); print('  1.19 WLAN:', r)
-if sdk < 37: ok('1.19: verbindet mit dem Drucker', r and r['ok']); ok('1.19: druckt', drucken(p)); p.js("paper.left=33;savePaper();1")
-p.js("$('#sheet').hidden=true;$('#saveBtn').click();1"); time.sleep(5); bilder = galerie(); ok('1.19: Bild in der Galerie gespeichert', bilder == 1)
+ok('vorher: Foto öffnen', foto(p)); verbinden(p); r = ergebnis(p); print('  1.19 WLAN:', r)
+if sdk < 37: ok('vorher: verbindet mit dem Drucker', r and r['ok']); ok('vorher: druckt', drucken(p)); p.js("paper.left=33;savePaper();1")
+p.js("$('#sheet').hidden=true;$('#saveBtn').click();1"); time.sleep(5); bilder = galerie(); ok('vorher: Bild in der Galerie gespeichert', bilder == 1)
 bild('1-alt'); vor = json.loads(p.js(STAND)); print('vorher', vor); p.ws.close()
 
 def pruefe(name, u, erster=True):
     p = start(); print(name, version())
     if erster:
-        ok(f'{name}: Fenster nach Start = Neuigkeiten', p.js(FENSTER) == 'news'); bild(f'{name}-neuigkeiten'); t = p.js("$('#newsTrack').innerText"); print('  ', t)
-        ok(f'{name}: richtige Neuigkeiten', ('zieht um' in t) == u and ('kommt ab jetzt über Google Play' in t) != u)
+        KAPUTT or ok(f'{name}: Fenster nach Start = Neuigkeiten', p.js(FENSTER) == 'news'); bild(f'{name}-neuigkeiten'); t = p.js("$('#newsTrack').innerText"); print('  ', t)
+        KAPUTT or ok(f'{name}: richtige Neuigkeiten', ('zieht um' in t) == u and ('kommt ab jetzt über Google Play' in t) != u)
     nach = json.loads(p.js(STAND)); print('nachher', nach); ok(f'{name}: Einstellungen, Rahmen und Papier-Zähler erhalten', nach == vor)
     p.js(ZU); time.sleep(2.5); f = p.js(FENSTER); ok(f'{name}: Umzugshinweis {"erscheint" if u else "erscheint nicht"} ({f})', ('sheet' in f) == u); bild(f'{name}-danach')
     if u:
@@ -113,9 +71,6 @@ def pruefe(name, u, erster=True):
     global bilder; bilder += 1; ok(f'{name}: altes und neues Bild in der Galerie', galerie() == bilder); p.ws.close()
     if u: p = start(); time.sleep(3); ok(f'{name}: zweiter Start ohne Hinweis', p.js(FENSTER) == ''); p.ws.close()
 
-def protokoll(art, wert, tb):
-    print(''.join(__import__('traceback').format_exception(art, wert, tb))); print('\n'.join([l for l in sh('logcat -d').splitlines() if re.search(A + '|FATAL', l)][-60:]))
-sys.excepthook = protokoll
 sh('logcat -c')
 if weg == 'ueber-direkt':
     install('direkt'); pruefe('direkt', True); install('play'); pruefe('play', False, erster=False)
