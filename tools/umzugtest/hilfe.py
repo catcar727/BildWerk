@@ -50,3 +50,15 @@ def tippen(texte, sek=12):
         if m: a, b, c, d = map(int, m.groups()); sh(f'input tap {(a + c) // 2} {(b + d) // 2}'); return True
         time.sleep(1)
     return False
+
+def protokollbilder(breite=330, einzeln=False):
+    """Schreibt die Bildschirmfotos als base64 ins Protokoll, damit sie sich ohne Artefakt ansehen lassen."""
+    import base64, glob, io
+    b = sorted(glob.glob(OUT + '/*.png'))
+    if einzeln:
+        for f in b: print('BILD', os.path.basename(f), base64.b64encode(open(f, 'rb').read()).decode(), flush=True)
+        return
+    i = [Image.open(f).convert('RGB') for f in b]; i = [x.resize((breite, x.height * breite // x.width)) for x in i]
+    g = Image.new('RGB', (breite * len(i), max(x.height for x in i)))
+    for n, x in enumerate(i): g.paste(x, (n * breite, 0))
+    o = io.BytesIO(); g.save(o, 'JPEG', quality=70); print('BILD alle.jpg', base64.b64encode(o.getvalue()).decode(), flush=True)

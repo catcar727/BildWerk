@@ -37,7 +37,8 @@ sys.excepthook = protokoll
 # 1.19 stürzt unter Android 10 beim Start immer ab (in 1.20 behoben). Dort deshalb 1.20 in 1.19 einspielen und die Beispieldaten danach setzen.
 install('alt'); print(version()); KAPUTT = sdk < 30
 if KAPUTT: sh(f'am start -W -n {A}/.MainActivity'); time.sleep(6); ok('1.19 stürzt wie bekannt ab', 'FATAL EXCEPTION' in sh('logcat -d')); install('direkt' if sys.argv[1] == 'ueber-direkt' else 'play')
-p = start(); p.js(ZU + ";LS.set('setupDone',true)")
+p = start(); p.ws.close(); time.sleep(12); p = start()  # zweimal: Kurz nach dem ersten Hochfahren ändert Android 14 die Konfiguration und baut die Seite neu auf
+p.js(ZU + ";LS.set('setupDone',true)")
 p.js("""LS.set('ip','10.0.2.2');paper.pack=50;paper.left=33;savePaper();cfg.bubble=false;cfg.autoUpdate=false;saveCfg();setFrameColor(4281558681);
  (()=>{const f=FRAMES.find(f=>f.t&&f.c=='Polaroid');S.kind=f.k;LS.set('kind',f.k);S.text='Urlaub äöü';S.edited=true;LS.set('capText',S.text);S.capScale=1.4;LS.set('capScale',1.4);LS.set('col',{id:COL.id,gap:COL.gap,gapColor:COL.gapColor})})();1""")
 ok('vorher: Foto öffnen', foto(p)); verbinden(p); r = ergebnis(p); print('  1.19 WLAN:', r)
@@ -51,7 +52,9 @@ def pruefe(name, u, erster=True):
         KAPUTT or ok(f'{name}: Fenster nach Start = Neuigkeiten', p.js(FENSTER) == 'news'); bild(f'{name}-neuigkeiten'); t = p.js("$('#newsTrack').innerText"); print('  ', t)
         KAPUTT or ok(f'{name}: richtige Neuigkeiten', ('zieht um' in t) == u and ('kommt ab jetzt über Google Play' in t) != u)
     nach = json.loads(p.js(STAND)); print('nachher', nach); ok(f'{name}: Einstellungen, Rahmen und Papier-Zähler erhalten', nach == vor)
-    p.js(ZU); time.sleep(2.5); f = p.js(FENSTER); ok(f'{name}: Umzugshinweis {"erscheint" if u else "erscheint nicht"} ({f})', ('sheet' in f) == u); bild(f'{name}-danach')
+    p.warte("!$('#splash')", 10)
+    if not KAPUTT: p.js(ZU)  # sonst waren die Neuigkeiten schon zu und der Hinweis ist von selbst da
+    time.sleep(2.5); f = p.js(FENSTER); ok(f'{name}: Umzugshinweis {"erscheint" if u else "erscheint nicht"} ({f})', ('sheet' in f) == u); bild(f'{name}-danach')
     if u:
         print('  ', p.js("$('#sheet').innerText")); l = p.js('U.playLink()'); print('  Link', l)
         ok(f'{name}: Play-Link', bool(re.fullmatch(r'https://play\.google\.com/apps/internaltest/(\d{19}|PLAYLINK)', l)))
@@ -80,4 +83,5 @@ r = sh(f'dumpsys package {A}').split('requested permissions:')[1].split('User 0'
 ok('play: keine Update-Berechtigungen', not re.search('REQUEST_INSTALL|SYSTEM_ALERT|POST_NOTIFICATIONS|BOOT_COMPLETED', r))
 abst = [l for l in sh('logcat -d').splitlines() if 'FATAL EXCEPTION' in l or (A in l and 'AndroidRuntime' in l)]
 ok('keine Abstürze', not abst); print('\n'.join(abst[:20]))
-print('ERGEBNIS', 'alles in Ordnung' if not fehler else f'{len(fehler)} Fehler: ' + '; '.join(fehler)); sys.exit(bool(fehler))
+if fehler: print('\n'.join([l for l in sh('logcat -b events -d').splitlines() if A in l and re.search('relaunch|destroy|kill|died|crash|anr', l)][-25:]))
+print('ERGEBNIS', 'alles in Ordnung' if not fehler else f'{len(fehler)} Fehler: ' + '; '.join(fehler)); protokollbilder(); sys.exit(bool(fehler))
