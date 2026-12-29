@@ -1,4 +1,6 @@
+build/
 out/
 *.jks
+*.keystore
 windows/launcher/payload.zip
 windows/core/build/

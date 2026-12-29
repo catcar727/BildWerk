@@ -3,7 +3,6 @@ package de.hitzler.bildwerk;
 import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.app.PendingIntent;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
@@ -14,7 +13,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
-import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -50,14 +48,10 @@ import org.json.JSONObject;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.HttpURLConnection;
 import java.net.Socket;
-import java.net.URL;
-import java.security.MessageDigest;
 import java.text.SimpleDateFormat;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -72,12 +66,11 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** BildWerk: WebView-Oberfläche (assets/index.html) + dünne Bridge „N“ für Fotos, Rahmen, Drucker und Updates. */
+/** BildWerk: WebView-Oberfläche (assets/index.html) + dünne Bridge „N“ für Fotos, Rahmen und Drucker. */
 public class MainActivity extends Activity {
     static final String HOST = "bw.local", ORIGIN = "https://" + HOST + "/";
-    static final String LATEST = "https://raw.githubusercontent.com/catcar727/BildWerk/main/latest.json";
     static final int REQ_PICK_CELL = 22;
-    static final int REQ_PICK = 21, REQ_PERMS = 26, REQ_LOC = 25;
+    static final int REQ_PICK = 21, REQ_PERMS = 26, REQ_LOC = 25, REQ_LAN = 27;
     static final java.util.UUID SPP = java.util.UUID.fromString("00001101-0000-1000-8000-00805f9b34fb");
 
     WebView web;
@@ -88,8 +81,8 @@ public class MainActivity extends Activity {
     final ExecutorService poll = Executors.newSingleThreadExecutor();
     final Object drawLock = new Object();
     SharedPreferences prefs;
-    String version = "1.19";
-    long versionCode = 10;
+    String version = "";
+    long versionCode;
 
     // Foto
     volatile Bitmap photo, thumb;
@@ -155,6 +148,7 @@ public class MainActivity extends Activity {
             }
         });
         web.addJavascriptInterface(new Bridge(), "N");
+        Updates.attach(this); // nur in der Direkt-Fassung: Selbst-Update und Umzugshinweis
         web.setOnApplyWindowInsetsListener((v, ins) -> { pushInsets(ins); return ins; });
         setContentView(web);
         web.loadUrl(ORIGIN + "index.html");
@@ -167,18 +161,23 @@ public class MainActivity extends Activity {
     void autoConnect() {
         if (link.isOpen() || busy) return;
         if (ptype == 1 && prefs.getString("btMac", null) != null && btAllowed()) connectBt(prefs.getString("btMac", null), false);
-        else if (ptype == 0 && prefs.getString("host", null) != null) connectWifi(prefs.getString("host", null), prefs.getInt("port", PrinterLink.DEFAULT_PORT), false);
+        else if (ptype == 0 && prefs.getString("host", null) != null && lanOk()) connectWifi(prefs.getString("host", null), prefs.getInt("port", PrinterLink.DEFAULT_PORT), false);
     }
 
     // ------------------------------------------------------------------ WebView-Grundlagen
 
+    @SuppressWarnings("deprecation")
     void pushInsets(WindowInsets ins) {
         if (ins == null || !ready) return;
         float d = getResources().getDisplayMetrics().density;
-        android.graphics.Insets i = ins.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
-        android.graphics.Insets ime = ins.getInsets(WindowInsets.Type.ime());
         // Systemleisten und Tastatur getrennt: --sab bleibt fest, --kb ist die Tastaturhöhe darüber
-        int top = i.top, bot = i.bottom, kb = Math.max(0, ime.bottom - i.bottom);
+        int top, bot, kb;
+        if (Build.VERSION.SDK_INT >= 30) {
+            android.graphics.Insets i = ins.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+            top = i.top; bot = i.bottom; kb = Math.max(0, ins.getInsets(WindowInsets.Type.ime()).bottom - bot);
+        } else { // Android 10
+            top = ins.getSystemWindowInsetTop(); bot = ins.getStableInsetBottom(); kb = Math.max(0, ins.getSystemWindowInsetBottom() - bot);
+        }
         js("document.documentElement.style.setProperty('--sat','" + Math.round(top / d) + "px');"
                 + "document.documentElement.style.setProperty('--sab','" + Math.round(bot / d) + "px');"
                 + "document.documentElement.style.setProperty('--kb','" + Math.round(kb / d) + "px');"
@@ -576,6 +575,7 @@ public class MainActivity extends Activity {
         }
         if (best != null) { cb.on(best); return; }
         try {
+            if (Build.VERSION.SDK_INT < 30) throw new Exception("erst ab Android 11");
             lm.getCurrentLocation("network", null, getMainExecutor(), l -> {
                 if (l != null) cb.on(l); else { toast("Standort gerade nicht verfügbar – bitte Ort suchen"); call("onHere", null); }
             });
@@ -584,49 +584,66 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ Berechtigungen
 
-    static final String[] PERM_IDS = {"notif", "install", "bt", "media", "loc"};
-
     boolean granted(String p) { return checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED; }
 
     boolean btAllowed() { return Build.VERSION.SDK_INT < 31 || granted(Manifest.permission.BLUETOOTH_CONNECT); }
 
+    /** Ab Android 17 sperrt das System Geräte im WLAN, bis es erlaubt ist. */
+    boolean lanOk() { return Build.VERSION.SDK_INT < 37 || granted(Manifest.permission.ACCESS_LOCAL_NETWORK); }
+
+    /** Was nach der Antwort auf die Frage nach dem lokalen Netzwerk passiert. */
+    Runnable afterLan, noLan;
+    static final String LAN_FEHLT = "BildWerk darf noch nicht auf Geräte im lokalen Netzwerk zugreifen. Erlaube es unter Einstellungen → Berechtigungen.";
+
+    /** Fragt bei Bedarf nach dem lokalen Netzwerk und macht danach weiter. */
+    void withLan(Runnable ok, Runnable no) {
+        h.post(() -> {
+            if (lanOk()) { ok.run(); return; }
+            afterLan = ok; noLan = no;
+            requestPermissions(new String[]{Manifest.permission.ACCESS_LOCAL_NETWORK}, REQ_LAN);
+        });
+    }
+
     boolean permOk(String id) {
         switch (id) {
-            case "notif": return Build.VERSION.SDK_INT < 33 || granted(Manifest.permission.POST_NOTIFICATIONS);
-            case "install": return getPackageManager().canRequestPackageInstalls();
+            case "lan": return lanOk();
             case "bt": return btAllowed() && (Build.VERSION.SDK_INT < 31 || granted(Manifest.permission.BLUETOOTH_SCAN));
             case "media": return granted(Manifest.permission.ACCESS_MEDIA_LOCATION);
             case "loc": return granted(Manifest.permission.ACCESS_COARSE_LOCATION);
         }
-        return true;
+        return Updates.permOk(this, id);
     }
 
     void askPerm(String id) {
         switch (id) {
-            case "notif": if (Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, REQ_PERMS); break;
-            case "install":
-                try { startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName()))); } catch (Exception ignored) { }
-                break;
+            case "lan": if (Build.VERSION.SDK_INT >= 37) requestPermissions(new String[]{Manifest.permission.ACCESS_LOCAL_NETWORK}, REQ_PERMS); break;
             case "bt": if (Build.VERSION.SDK_INT >= 31) requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT, Manifest.permission.BLUETOOTH_SCAN}, REQ_PERMS); break;
             case "media": requestPermissions(new String[]{Manifest.permission.ACCESS_MEDIA_LOCATION}, REQ_PERMS); break;
             case "loc": requestPermissions(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}, REQ_PERMS); break;
+            default: Updates.askPerm(this, id);
         }
     }
 
     void askAll() {
         List<String> p = new ArrayList<>();
-        if (Build.VERSION.SDK_INT >= 33 && !permOk("notif")) p.add(Manifest.permission.POST_NOTIFICATIONS);
+        Updates.addPerms(this, p);
+        if (!lanOk()) p.add(Manifest.permission.ACCESS_LOCAL_NETWORK);
         if (Build.VERSION.SDK_INT >= 31 && !permOk("bt")) { p.add(Manifest.permission.BLUETOOTH_CONNECT); p.add(Manifest.permission.BLUETOOTH_SCAN); }
         if (!permOk("media")) p.add(Manifest.permission.ACCESS_MEDIA_LOCATION);
         if (!permOk("loc")) p.add(Manifest.permission.ACCESS_COARSE_LOCATION);
         if (!p.isEmpty()) requestPermissions(p.toArray(new String[0]), REQ_PERMS);
-        else if (!permOk("install")) askPerm("install");
+        else Updates.askRest(this);
     }
 
     @Override public void onRequestPermissionsResult(int rc, String[] p, int[] g) {
         super.onRequestPermissionsResult(rc, p, g);
         if (rc == REQ_LOC && afterLoc != null && granted(Manifest.permission.ACCESS_COARSE_LOCATION)) { Runnable r = afterLoc; afterLoc = null; r.run(); }
         if (rc == 24) loadWeather();
+        if (rc == REQ_LAN) {
+            Runnable r = lanOk() ? afterLan : noLan;
+            afterLan = noLan = null;
+            if (r != null) r.run();
+        }
         js("window.onPerms&&onPerms()");
         pushConn();
     }
@@ -735,6 +752,10 @@ public class MainActivity extends Activity {
 
     void connectWifi(String host, int port, boolean show) {
         if (host == null || busy) return;
+        if (!lanOk()) {
+            if (show) withLan(() -> connectWifi(host, port, true), () -> call("onConnResult", res(LAN_FEHLT, false)));
+            return;
+        }
         busy = true;
         call("onConnecting", "Verbinde mit " + host + " …");
         net.execute(() -> {
@@ -824,6 +845,7 @@ public class MainActivity extends Activity {
     WifiManager.MulticastLock mlock;
 
     void discoverWifi() {
+        if (!lanOk()) { withLan(this::discoverWifi, () -> { toast("Ohne Zugriff auf das lokale Netzwerk geht die Suche nicht"); call("onWifiDone", -1); }); return; }
         nsd = getSystemService(NsdManager.class);
         try {
             WifiManager wm = getApplicationContext().getSystemService(WifiManager.class);
@@ -958,6 +980,10 @@ public class MainActivity extends Activity {
     void startPrint(String state, int fmt, int copies) {
         if (photo == null && Bild.PICS.isEmpty()) { toast("Bitte zuerst ein Foto wählen"); return; }
         if (busy) return;
+        if (ptype == 0 && !link.isOpen() && !lanOk()) {
+            withLan(() -> startPrint(state, fmt, copies), () -> { lastCode = 0; printedPages = -1; finishPrint("Nicht gedruckt: " + LAN_FEHLT, false); });
+            return;
+        }
         busy = true;
         lastCode = 0; printedPages = -1;
         final int[] f = format(fmt);
@@ -1075,68 +1101,6 @@ public class MainActivity extends Activity {
             try { Thread.sleep(1500); } catch (InterruptedException e) { break; }
         }
         finishPrint(link.isOpen() ? "Gesendet ✓ – der Drucker meldet keinen Status mehr." : "Gesendet ✓ – Verbindung danach getrennt.", true);
-    }
-
-    // ------------------------------------------------------------------ Updates
-
-    static String httpGet(String url) throws Exception {
-        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setConnectTimeout(10000); c.setReadTimeout(15000);
-        c.setRequestProperty("Cache-Control", "no-cache");
-        try (InputStream in = c.getInputStream()) {
-            ByteArrayOutputStream bo = new ByteArrayOutputStream();
-            byte[] b = new byte[8192]; int n;
-            while ((n = in.read(b)) > 0) bo.write(b, 0, n);
-            return bo.toString("UTF-8");
-        }
-    }
-
-    void installUpdate(String url, long size, String sha) {
-        new Thread(() -> {
-            try {
-                File f = new File(getCacheDir(), "update.apk");
-                HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-                c.setInstanceFollowRedirects(true);
-                c.setConnectTimeout(10000); c.setReadTimeout(30000);
-                long total = c.getContentLengthLong();
-                if (total <= 0) total = size;
-                long done = 0; int last = -1;
-                MessageDigest md = MessageDigest.getInstance("SHA-256");
-                try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(f)) {
-                    byte[] buf = new byte[16384]; int n;
-                    while ((n = in.read(buf)) > 0) {
-                        out.write(buf, 0, n); md.update(buf, 0, n);
-                        done += n;
-                        if (total > 0) { int pc = (int) Math.min(100, done * 100 / total); if (pc != last) { last = pc; call("onUpdProgress", pc); } }
-                    }
-                }
-                if (size > 0 && f.length() != size) throw new Exception("Download unvollständig");
-                if (sha != null && !sha.isEmpty()) {
-                    StringBuilder hex = new StringBuilder();
-                    for (byte x : md.digest()) hex.append(String.format("%02x", x));
-                    if (!hex.toString().equalsIgnoreCase(sha)) throw new Exception("Prüfsumme stimmt nicht");
-                }
-                prefs.edit().putBoolean("openAfterUpdate", true).apply();
-                PackageInstaller pi = getPackageManager().getPackageInstaller();
-                PackageInstaller.SessionParams sp = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-                if (Build.VERSION.SDK_INT >= 31) sp.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
-                int id = pi.createSession(sp);
-                try (PackageInstaller.Session s = pi.openSession(id)) {
-                    try (InputStream in = new FileInputStream(f); OutputStream out = s.openWrite("bildwerk.apk", 0, f.length())) {
-                        byte[] buf = new byte[16384]; int n;
-                        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-                        s.fsync(out);
-                    }
-                    PendingIntent pend = PendingIntent.getBroadcast(this, id, new Intent(this, InstallReceiver.class),
-                            PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-                    call("onUpdProgress", 101);
-                    s.commit(pend.getIntentSender());
-                }
-            } catch (Exception e) {
-                prefs.edit().putBoolean("openAfterUpdate", false).apply();
-                call("onUpdError", String.valueOf(e.getMessage()));
-            }
-        }).start();
     }
 
     // ------------------------------------------------------------------ Bridge
@@ -1277,12 +1241,12 @@ public class MainActivity extends Activity {
 
         // Berechtigungen
         @JavascriptInterface public String perms() {
-            String[][] p = {
-                    {"notif", "Benachrichtigungen", "Hinweis nach einem Update"},
-                    {"install", "Apps installieren", "Updates direkt aus BildWerk"},
+            List<String[]> p = new ArrayList<>(java.util.Arrays.asList(Updates.PERMS));
+            if (Build.VERSION.SDK_INT >= 37) p.add(new String[]{"lan", "Geräte im lokalen Netzwerk", "Für den Photo Printer im WLAN"});
+            p.addAll(java.util.Arrays.asList(new String[][]{
                     {"bt", "Bluetooth", "Für den Pearl N200 Pro"},
                     {"media", "Standort in Fotos", "Aufnahmeort für Wetter-Rahmen"},
-                    {"loc", "Ungefährer Standort", "„Aktueller Standort“ beim Wetter"}};
+                    {"loc", "Ungefährer Standort", "„Aktueller Standort“ beim Wetter"}}));
             JSONArray a = new JSONArray();
             try {
                 for (String[] x : p) {
@@ -1299,20 +1263,7 @@ public class MainActivity extends Activity {
             h.post(() -> { try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); } catch (Exception ignored) { } });
         }
 
-        // Updates & Teilen
-        @JavascriptInterface public void checkUpdate() {
-            net.execute(() -> {
-                try { call("onUpdInfo", new JSONObject(httpGet(LATEST + "?t=" + System.currentTimeMillis()))); }
-                catch (Exception e) { MainActivity.this.log("Update-Prüfung: " + e.getMessage()); call("onUpdInfo", null); }
-            });
-        }
-        @JavascriptInterface public boolean canInstall() { return getPackageManager().canRequestPackageInstalls(); }
-        @JavascriptInterface public void allowInstall() { askPerm("install"); }
-        @JavascriptInterface public boolean canOverlay() { return Settings.canDrawOverlays(MainActivity.this); }
-        @JavascriptInterface public void allowOverlay() {
-            h.post(() -> { try { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); } catch (Exception ignored) { } });
-        }
-        @JavascriptInterface public void installUpdate(String url, double size, String sha) { MainActivity.this.installUpdate(url, (long) size, sha); }
+        // Teilen
         @JavascriptInterface public void shareText(String title, String text) {
             h.post(() -> {
                 Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain");

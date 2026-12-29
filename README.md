@@ -13,8 +13,19 @@ Eigene Android-App von Christian Hitzler zum Drucken von Fotos auf dem **Liene P
 - Formate 4×6" und 4×7", Kopien, Druckfortschritt (Gelb, Magenta, Cyan, Schutzschicht)
 - Wartung: Druckkopf reinigen, weiterdrucken, Auftrag abbrechen
 - Oberfläche als HTML/CSS/JS in einer WebView (`assets/`), Aufbau wie FunkStille/WetterWerk: Bild · Drucker · Feedback · Einstellungen, Begleiter „Polli“
-- Updates: Die App liest beim Öffnen `latest.json` (Hauptordner) und lädt die APK aus `apk/` (Prüfung per Größe und SHA-256). `update/latest.json` ist nur die Brücke für Version 1.8.
 
-Gebaut ohne Gradle mit `build.sh` (aapt2 → javac → d8 → apksigner). Der Signatur-Schlüssel liegt nicht im Repo.
+## Verteilen
+Neue Android-Versionen gehen nur noch über Google Play (interner Test, nie öffentlich). Ablauf: [CLAUDE.md](CLAUDE.md). Das Windows-Programm wird weiter über `latest-windows.json` und `exe/` verteilt ([windows/README.md](windows/README.md)).
+
+## Zwei Android-Fassungen
+Gleiche App-ID, gleicher Signaturschlüssel. Unterschiede stehen nur in `play/` und `direkt/`, die Oberfläche erkennt die Direkt-Fassung an der Brücke `U`.
+- `play`: AAB für Google Play ohne eigenen Updater. Version in `version.txt`, Versionscode 100000 + Haupt × 1000 + Neben.
+- `direkt`: APK mit eigenem Updater über `latest.json` und `apk/` (`update/latest.json` ist die Brücke für Version 1.8), bei 1.20 (21) eingefroren. Zeigt den Hinweis auf den Umzug (`umzug.js`, `Umzug.java`).
+
+## Bauen
+`./build.sh play` oder `./build.sh direkt`, ohne Gradle. Die nötigen Variablen stehen oben im Skript, das Ergebnis liegt in `build/`. Der Signaturschlüssel liegt nicht im Repo.
+Der Workflow `umzugtest.yml` prüft im Emulator den Umstieg von 1.19 samt Druck auf einen nachgebauten Drucker (`tools/umzugtest`) und nimmt die Store-Bilder auf (`tools/store`).
+
+Datenschutz: [DATENSCHUTZ.md](DATENSCHUTZ.md)
 
 Private App – nicht verbunden mit Liene oder Hannto.

@@ -1,25 +1,40 @@
-#!/bin/bash
-# Baut BildWerk ohne Gradle: aapt2 -> javac -> d8 -> zipalign -> apksigner
-set -e
-cd "$(dirname "$0")"
-BT=/opt/sdk/android-16
-AJ=/opt/sdk/android-37.0/android.jar
-VER=$(grep -o 'versionName="[^"]*"' AndroidManifest.xml | cut -d'"' -f2)
-rm -rf out && mkdir -p out/gen out/classes out/dex
-$BT/aapt2 compile --dir res -o out/res.zip
-$BT/aapt2 link -o out/base.apk -I $AJ --manifest AndroidManifest.xml --java out/gen -A assets \
-  --min-sdk-version 29 --target-sdk-version 37 --auto-add-overlay out/res.zip
-javac -encoding UTF-8 -nowarn -Xlint:-options -source 17 -target 17 -XDstringConcat=inline -cp $AJ -d out/classes \
-  $(find src out/gen -name '*.java')
-$BT/d8 --release --min-api 29 --lib $AJ --output out/dex $(find out/classes -name '*.class')
-cp out/base.apk out/unsigned.apk
-(cd out && zip -qj unsigned.apk dex/classes.dex)
-$BT/zipalign -f -p 4 out/unsigned.apk out/aligned.apk
-if [ ! -f /home/claude/keys/bildwerk.jks ]; then
-  mkdir -p /home/claude/keys
-  keytool -genkeypair -keystore /home/claude/keys/bildwerk.jks -storepass bildwerk -keypass bildwerk -alias bildwerk \
-    -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Christian Hitzler, O=Werk-Apps, C=DE"
+#!/usr/bin/env bash
+# Baut BildWerk ohne Gradle: ./build.sh play|direkt   Ergebnis in build/
+#   play   = signiertes AAB für Google Play (nur interner Test), dazu dieselbe Fassung als APK zum Testen
+#   direkt = letzte APK über GitHub mit Umzugshinweis, eingefroren bei 1.20 (21)
+# Nötig: ANDROID_JAR (platforms/android-37.0/android.jar), BUILD_TOOLS (ab 36.1.0), BUNDLETOOL (bundletool-all 1.18.3, nur play),
+#        BILDWERK_KEYSTORE und KS_PASS (Alias bildwerk). Schlüssel und Passwort gehören nicht ins Repo.
+set -euo pipefail
+F=${1:?play oder direkt}; cd "$(dirname "$0")"
+: "${ANDROID_JAR:?}" "${BUILD_TOOLS:?}" "${BILDWERK_KEYSTORE:?}" "${KS_PASS:?}"; export KS_PASS
+BT=$BUILD_TOOLS
+case $F in
+  # Versionscode bei Google Play: 100000 + Haupt * 1000 + Neben (1.20 = 101020), immer über dem der Direkt-Fassung
+  play) VN=$(tr -d '[:space:]' < version.txt); VC=$((100000 + ${VN%%.*} * 1000 + ${VN#*.})) ;;
+  direkt) VN=1.20; VC=21 ;;
+  *) echo "play oder direkt"; exit 1 ;;
+esac
+O=build/$F; rm -rf "$O"; mkdir -p "$O"/{gen,cls,dex}
+if [ "$F" = direkt ]; then sed -e '/DIREKT-RECHTE/{r direkt/rechte.xml
+d}' -e '/DIREKT-TEILE/{r direkt/teile.xml
+d}' AndroidManifest.xml > "$O/AndroidManifest.xml"; else sed '/<!-- DIREKT-/d' AndroidManifest.xml > "$O/AndroidManifest.xml"; fi
+"$BT/aapt2" compile --dir res -o "$O/res.zip"
+LINK=(-I "$ANDROID_JAR" --manifest "$O/AndroidManifest.xml" "$O/res.zip" -A assets -A "$F/assets" --min-sdk-version 29 --target-sdk-version 37 --version-code $VC --version-name "$VN" --no-version-vectors)
+"$BT/aapt2" link -o "$O/raw.apk" --java "$O/gen" "${LINK[@]}"
+javac --release 17 -XDstringConcat=inline -Xlint:-options -cp "$ANDROID_JAR" -d "$O/cls" $(find src "$F/src" "$O/gen" -name '*.java')
+"$BT/d8" --release --min-api 29 --lib "$ANDROID_JAR" --output "$O/dex" $(find "$O/cls" -name '*.class')
+OUT=build/bildwerk-$VN-$F
+(cd "$O/dex" && zip -q -u ../raw.apk classes.dex)
+"$BT/zipalign" -f -p 4 "$O/raw.apk" "$O/al.apk"
+"$BT/apksigner" sign --ks "$BILDWERK_KEYSTORE" --ks-key-alias bildwerk --ks-pass env:KS_PASS --out "$OUT.apk" "$O/al.apk"
+if [ "$F" = play ]; then
+  "$BT/aapt2" link --proto-format -o "$O/proto.apk" "${LINK[@]}"
+  mkdir "$O/base"; (cd "$O/base"; unzip -q ../proto.apk; mkdir manifest dex; mv AndroidManifest.xml manifest/; cp ../dex/classes.dex dex/; zip -qr ../base.zip manifest dex res assets resources.pb)
+  rm -f "$OUT.aab"; java -jar "${BUNDLETOOL:?}" build-bundle --modules="$O/base.zip" --output="$OUT.aab"
+  jarsigner -keystore "$BILDWERK_KEYSTORE" -storepass:env KS_PASS -sigalg SHA256withRSA -digestalg SHA-256 "$OUT.aab" bildwerk > /dev/null
+  java -jar "$BUNDLETOOL" validate --bundle="$OUT.aab" > /dev/null
+  # APK zum Testen aus dem AAB erzeugen, so wie Google Play es tut
+  java -jar "$BUNDLETOOL" build-apks --bundle="$OUT.aab" --output="$O/t.apks" --mode=universal --aapt2="$BT/aapt2" --ks="$BILDWERK_KEYSTORE" --ks-key-alias=bildwerk --ks-pass="pass:$KS_PASS"
+  unzip -qo "$O/t.apks" universal.apk -d "$O"; mv "$O/universal.apk" "$OUT.apk"
 fi
-$BT/apksigner sign --ks /home/claude/keys/bildwerk.jks --ks-pass pass:bildwerk --key-pass pass:bildwerk \
-  --out out/bildwerk-$VER-release.apk out/aligned.apk
-echo "OK out/bildwerk-$VER-release.apk"
+"$BT/apksigner" verify --print-certs "$OUT.apk" | grep SHA-256; "$BT/aapt2" dump badging "$OUT.apk" | grep -E "^package|permission|Sdk"; sha256sum "$OUT".*
