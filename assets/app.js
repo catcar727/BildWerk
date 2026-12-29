@@ -1,9 +1,11 @@
 /* BildWerk – Aufbau wie FunkStille / WetterWerk / MuskelWerk */
 'use strict';
 const N = window.N || null;
+const U = window.U || (window.DESKTOP ? N : null); // Selbst-Update: nur Direkt-Fassung und Windows, nicht bei Google Play
+const FASSUNG = window.DESKTOP ? 'windows' : U ? 'direkt' : 'play';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-const VER = N ? N.version() : '1.19';
+const VER = N ? N.version() : '1.20';
 const VCODE = N ? +N.versionCode() : 10;
 const UPD_REPO = 'catcar727/BildWerk';
 const LS = {
@@ -867,7 +869,7 @@ $('#nav').addEventListener('click', e => { const b = e.target.closest('[data-v]'
 function sw(id, on) { return `<label class="sw"><input type="checkbox" data-set="${id}" ${on ? 'checked' : ''}><span></span></label>`; }
 function row(l, s, right) { return `<div class="set"><div class="l">${l}${s ? '<small>' + s + '</small>' : ''}</div>${right}</div>`; }
 function renderSettings() {
-  const ov = N ? N.canOverlay() : false;
+  const ov = U ? U.canOverlay() : false;
   const perms = N ? J(N.perms(), []) : [];
   let h = perms.length ? '<div class="sec-t">Berechtigungen</div>' : '';
   perms.forEach(p => { h += row(p.n, p.s, p.ok ? '<span class="muted" style="font-size:13px">✓ erlaubt</span>' : `<button class="btn" data-perm="${p.id}">Erlauben</button>`); });
@@ -876,9 +878,13 @@ function renderSettings() {
   h += row('Beim Start automatisch verbinden', 'Mit dem zuletzt genutzten Drucker', sw('autoConnect', N ? N.autoConnect() : true));
   h += row('Polli-Tipps', 'Kurze Hinweise unter Polli', sw('bubble', cfg.bubble));
   h += '<div class="sec-t">Updates</div>';
+  if (!U) h += row('Über Google Play', 'Neue Versionen kommen von selbst über den Play Store', '<span class="muted" style="font-size:13px">✓</span>');
+  else {
+  if (FASSUNG === 'direkt') h += row('Umzug in den Play Store', 'Adresse schicken und über Google Play installieren', '<button class="btn" data-move="open">Ansehen</button>');
   h += row('Bei jedem Öffnen nach Updates suchen', 'Sieht im Repo ' + UPD_REPO + ' nach', sw('autoUpdate', cfg.autoUpdate));
   h += row('Jetzt nach Updates suchen', LS.get('updLast', ''), '<button class="btn" data-act="updCheck">Suchen</button>');
   if (!window.DESKTOP) h += row('Nach dem Update automatisch starten', ov ? 'Ist eingerichtet' : 'Braucht einmalig „Über anderen Apps einblenden“. Ohne: Meldung zum Öffnen.', ov ? '<span class="muted" style="font-size:13px">✓</span>' : '<button class="btn" data-act="relaunch">Einrichten</button>');
+  }
   h += '<div class="sec-t">Info &amp; Hilfe</div>';
   h += row('Neuigkeiten', 'Was sich in den letzten Versionen getan hat', '<button class="btn" data-act="news">Ansehen</button>');
   h += row('Einführung', 'Was BildWerk alles kann', '<button class="btn" data-act="intro">Ansehen</button>');
@@ -899,8 +905,8 @@ $('#settings').addEventListener('click', e => {
   switch (b.dataset.act) {
     case 'askAll': return N && N.askAll();
     case 'updCheck': return checkUpdate(true);
-    case 'relaunch': return N && N.allowOverlay();
-    case 'news': return openNews(NEWS.slice(0, 6), 'Neuigkeiten');
+    case 'relaunch': return U && U.allowOverlay();
+    case 'news': return openNews(NEWS.filter(newsHere).slice(0, 6), 'Neuigkeiten');
     case 'intro': return openNews(INTRO, 'Einführung');
     case 'fb': return openFeedback();
     case 'priv': return openSheet('Datenschutz', PRIVACY);
@@ -916,7 +922,7 @@ function confirmSheet(t, msg, yes, fn, isHtml) {
 }
 $('#sheetClose').addEventListener('click', closeSheet);
 $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
-const PRIVACY = '<div class="ds"><h4>Kurz gesagt</h4><ul><li>Kein Konto, keine Werbung, kein Tracking.</li><li>Fotos werden nur auf dem Handy bearbeitet und direkt an deinen Drucker geschickt – per WLAN-Direkt oder Bluetooth.</li><li>Einstellungen bleiben auf dem Gerät.</li></ul><h4>Was ins Internet geht</h4><ul><li>Wetter-Rahmen: Ort und Zeit der Aufnahme an Open-Meteo (ohne Foto).</li><li>Update-Prüfung: eine Abfrage im Repo ' + UPD_REPO + ' bei GitHub.</li><li>Teilen und Feedback nur, wenn du es selbst verschickst.</li></ul><h4>Berechtigungen</h4><ul><li>Bluetooth: für den Pearl N200 Pro.</li><li>Standort in Fotos und ungefährer Standort (optional): für Wetter-Rahmen.</li><li>Apps installieren, Benachrichtigungen, Über anderen Apps einblenden (optional): Updates.</li></ul></div>';
+const PRIVACY = '<div class="ds"><h4>Kurz gesagt</h4><ul><li>Kein Konto, keine Werbung, kein Tracking.</li><li>Fotos werden nur auf dem Handy bearbeitet und direkt an deinen Drucker geschickt – per WLAN-Direkt oder Bluetooth.</li><li>Einstellungen bleiben auf dem Gerät.</li></ul><h4>Was ins Internet geht</h4><ul><li>Wetter-Rahmen: Ort und Zeit der Aufnahme an Open-Meteo (ohne Foto).</li>' + (U ? '<li>Update-Prüfung: eine Abfrage im Repo ' + UPD_REPO + ' bei GitHub.</li>' : '<li>Installation und Updates laufen über Google Play.</li>') + (FASSUNG === 'direkt' ? '<li>Umzug zu Google Play: Deine E-Mail-Adresse geht nur an Chris, wenn du sie selbst abschickst. Chris trägt sie bei Google Play als Tester ein.</li>' : '') + '<li>Teilen und Feedback nur, wenn du es selbst verschickst.</li></ul><h4>Berechtigungen</h4><ul><li>Bluetooth: für den Pearl N200 Pro.</li><li>Standort in Fotos und ungefährer Standort (optional): für Wetter-Rahmen.</li><li>Geräte im lokalen Netzwerk (ab Android 17): für den Photo Printer im WLAN.</li>' + (FASSUNG === 'direkt' ? '<li>Apps installieren, Benachrichtigungen, Über anderen Apps einblenden (optional): Updates und Umzugshinweis.</li>' : '') + '</ul></div>';
 
 /* ---------- Einführung & Neuigkeiten (Vollbild beim Öffnen) ---------- */
 const ART = {
@@ -941,9 +947,12 @@ const INTRO = [
   {art: 'weather', t: 'Wetter zur Aufnahme', p: 'Wetter-Rahmen zeigen Temperatur, Himmel und Ort vom Moment der Aufnahme. Fehlt der Ort im Foto, wählst du ihn einfach aus.'},
   {art: 'share', t: 'Teilen statt drucken', p: 'Das fertige Bild mit Rahmen kannst du auch teilen oder in der Galerie speichern – ganz ohne Drucker.'},
   {art: 'polli', t: 'Das ist Polli', p: 'Polli zeigt dir, ob der Drucker bereit ist, und strahlt, wenn alles klappt. Tipp ihn an für einen Hinweis.'},
-  {art: 'feedback', t: 'Feedback & Updates', p: 'Unten in der Leiste: Bild, Drucker, Feedback und Einstellungen. Neue Versionen findet BildWerk bei jedem Öffnen selbst.'}
+  {art: 'feedback', t: 'Feedback & Updates', p: 'Unten in der Leiste: Bild, Drucker, Feedback und Einstellungen. ' + (U ? 'Neue Versionen findet BildWerk bei jedem Öffnen selbst.' : 'Neue Versionen kommen über Google Play.')}
 ];
 const NEWS = [
+  {v: '1.20', nur: 'play', art: 'update', t: 'Jetzt über Google Play', p: 'BildWerk kommt ab jetzt über Google Play und wird dort aktualisiert. Deine Einstellungen und der gemerkte Drucker bleiben erhalten.'},
+  {v: '1.20', nur: 'direkt', art: 'update', t: 'BildWerk zieht um', p: 'Neue Versionen gibt es ab jetzt über Google Play. Das ist die letzte Version auf dem bisherigen Weg. Der Hinweis danach zeigt dir, wie es weitergeht.'},
+  {v: '1.20', art: 'print', t: 'WLAN-Druck mit Android 17', p: 'Android 17 sperrt Geräte im WLAN, bis du es erlaubst. BildWerk fragt jetzt danach, sobald du dich mit dem Photo Printer verbindest.'},
   {v: '1.19', art: 'frames', t: 'Neues Studio in 5 Schritten', p: 'Das Bild bleibt jetzt immer gleich groß stehen. Unten führen dich die Schritte ① Foto ② Felder ③ Rahmen ④ Text ⑤ Drucken – „Weiter“ schlägt jeweils den nächsten vor.'},
   {v: '1.19', art: 'text', t: 'Schreiben direkt über der Tastatur', p: 'Die Eingabezeile sitzt jetzt direkt über der Tastatur, das Bild bleibt darüber sichtbar. Schrift, Farbe, Größe und Stil wechselst du über die Reiter im Editor.'},
   {v: '1.19', art: 'frames', t: 'Rückgängig und Wiederholen', p: 'Mit den Pfeilen oben rechts machst du Änderungen am Bild rückgängig – Rahmen, Texte, Collage, Ausschnitt – und stellst sie wieder her.'},
@@ -963,21 +972,22 @@ const NEWS = [
   {v: '1.9', art: 'nav', t: 'Neuer Aufbau', p: 'BildWerk sieht jetzt aus wie FunkStille, WetterWerk und MuskelWerk: reines Schwarz, feine Linien, unten Bild, Drucker, Feedback und Einstellungen.'},
   {v: '1.9', art: 'polli', t: 'Polli ist da', p: 'Dein neuer Begleiter zeigt, ob der Drucker verbunden ist, druckt sichtbar mit und hat Tipps parat.'},
   {v: '1.9', art: 'crop', t: 'Flüssigere Vorschau', p: 'Verschieben und Zoomen laufen jetzt direkt in der Vorschau, Texte ziehst und vergrößerst du mit den Fingern.'},
-  {v: '1.9', art: 'update', t: 'Sichere Updates', p: 'Updates kommen aus dem BildWerk-Repo und werden vor der Installation per Prüfsumme kontrolliert. Auf Wunsch startet BildWerk danach von selbst.'},
+  {v: '1.9', nur: 'direkt', art: 'update', t: 'Sichere Updates', p: 'Updates kommen aus dem BildWerk-Repo und werden vor der Installation per Prüfsumme kontrolliert. Auf Wunsch startet BildWerk danach von selbst.'},
   {v: '1.9', art: 'feedback', t: 'Feedback in Sekunden', p: 'Art, Bereich und Bewertung antippen, auf Wunsch ein Satz dazu – und über das Teilen-Menü verschicken.'}
 ];
+const newsHere = n => !n.nur || n.nur === FASSUNG;
 const vNum = v => String(v || '0').split('.').reduce((a, x, i) => a + (+x || 0) / Math.pow(100, i), 0);
 let newsIdx = 0, newsList = [];
 function maybeShowNews() {
   const seen = LS.get('newsSeen', null);
   LS.set('newsSeen', VER);
   if (!seen) {
-    const neu = NEWS.filter(n => n.v === VER);
+    const neu = NEWS.filter(n => newsHere(n) && n.v === VER);
     openNews(INTRO.concat(neu.length ? [{art: 'nav', t: 'Neu in ' + VER, p: neu.map(n => n.t).join(' · ')}] : []), 'Willkommen · Version ' + VER, true);
     return;
   }
   if (seen === VER) return;
-  const list = NEWS.filter(n => vNum(n.v) > vNum(seen) && vNum(n.v) <= vNum(VER));
+  const list = NEWS.filter(n => newsHere(n) && vNum(n.v) > vNum(seen) && vNum(n.v) <= vNum(VER));
   if (list.length) openNews(list, 'Neu seit Version ' + seen);
 }
 let newsFirst = false;
@@ -1068,11 +1078,11 @@ $('#fbSend').addEventListener('click', () => {
 /* ---------- Selbst-Update über latest.json im Repo ---------- */
 let updInfo = null, sessionSkip = '', updManual = false;
 function checkUpdate(manual) {
-  if (!manual && (!cfg.autoUpdate || !N)) return;
-  if (!$('#upd').hidden || !N) return;
+  if (!manual && !cfg.autoUpdate) return;
+  if (!$('#upd').hidden || !U) return;
   updManual = !!manual;
   if (manual) toast('Suche nach Updates …');
-  N.checkUpdate();
+  U.checkUpdate();
 }
 window.onUpdInfo = r => {
   if (!r) { if (updManual) toast('Update-Suche fehlgeschlagen'); return; }
@@ -1090,23 +1100,23 @@ function openUpd() {
   $('#updSub').textContent = 'Installiert: ' + VER + (u.size ? ' · ' + (u.size / 1048576).toFixed(2).replace('.', ',') + ' MB' : '') + (u.date ? ' · ' + new Date(u.date).toLocaleDateString('de-DE') : '');
   $('#updNotes').textContent = u.notes.replace(/[#*`]/g, '').trim() || 'Neue Version von BildWerk.';
   $('#updBar').hidden = true; $('#updState').textContent = ''; $('#updGo').disabled = false; $('#updGo').textContent = 'Jetzt installieren';
-  $('#updRelaunch').hidden = !N || N.canOverlay();
+  $('#updRelaunch').hidden = !U || U.canOverlay();
   $('#upd').hidden = false;
 }
 function closeUpd() { $('#upd').hidden = true; if (updInfo) sessionSkip = updInfo.tag; }
 $('#updClose').addEventListener('click', closeUpd);
-$('#relaunchAllow').addEventListener('click', () => N && N.allowOverlay());
+$('#relaunchAllow').addEventListener('click', () => U && U.allowOverlay());
 $('#updGo').addEventListener('click', () => {
   if (!updInfo) return;
-  if (!N) return window.open(updInfo.url);
-  if (!N.canInstall()) {
+  if (!U) return;
+  if (!U.canInstall()) {
     LS.set('pendingUpd', Object.assign({at: Date.now()}, updInfo));
     $('#updState').textContent = 'Erlaube BildWerk einmalig „Unbekannte Apps installieren“. Danach geht es automatisch weiter.';
-    return N.allowInstall();
+    return U.allowInstall();
   }
   $('#updGo').disabled = true; $('#updGo').textContent = 'Lade herunter …';
   $('#updBar').hidden = false; $('#updFill').style.width = '0';
-  N.installUpdate(updInfo.url, updInfo.size, updInfo.sha);
+  U.installUpdate(updInfo.url, updInfo.size, updInfo.sha);
 });
 window.onUpdProgress = pc => {
   if (pc > 100) { $('#updFill').style.width = '100%'; $('#updGo').textContent = 'Installation läuft …'; $('#updState').textContent = 'Android fragt gleich nach der Bestätigung. Danach startet BildWerk neu.'; return; }
@@ -1116,7 +1126,7 @@ window.onUpdError = m => { $('#updGo').disabled = false; $('#updGo').textContent
 function resumePendingUpdate() {
   const p = LS.get('pendingUpd', null); if (!p) return false;
   LS.set('pendingUpd', null);
-  if (Date.now() - p.at > 10 * 60000 || !N || !N.canInstall() || vNum(p.tag) <= vNum(VER)) return false;
+  if (Date.now() - p.at > 10 * 60000 || !U || !U.canInstall() || vNum(p.tag) <= vNum(VER)) return false;
   updInfo = p; openUpd(); setTimeout(() => $('#updGo').click(), 400); return true;
 }
 
