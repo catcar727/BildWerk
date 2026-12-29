@@ -1,11 +1,11 @@
 {
   "app": "BildWerk",
   "package": "de.hitzler.bildwerk",
-  "version": "1.19",
-  "versionCode": 20,
-  "url": "https://raw.githubusercontent.com/catcar727/BildWerk/main/apk/bildwerk-1.19-release.apk",
-  "size": 2127171,
-  "sha256": "d42dbaf30d4067168af816a5a16922052cedf164146765ce828feda22ce03862",
-  "date": "2026-12-21",
-  "notes": "Neu: Studio in 5 Schritten – das Bild bleibt immer gleich groß, unten führen ① Foto ② Felder ③ Rahmen ④ Text ⑤ Drucken. Texte schreibst du in einer Zeile direkt über der Tastatur. Dazu Rückgängig und Wiederholen."
+  "version": "1.20",
+  "versionCode": 21,
+  "url": "https://raw.githubusercontent.com/catcar727/BildWerk/main/apk/bildwerk-1.20-release.apk",
+  "size": 2131328,
+  "sha256": "dcf94c7c8cc2941ff558c7f82aab5fcb3d3ddf986920d2c60c861246231d1c79",
+  "date": "2026-12-29",
+  "notes": "BildWerk zieht zu Google Play um. Nach dem Update zeigt die App, wie du umsteigst. Deine Einstellungen und der gemerkte Drucker bleiben erhalten."
 }

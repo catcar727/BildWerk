@@ -21,7 +21,7 @@ import java.time.ZoneId;
  */
 public class Umzug extends BroadcastReceiver {
     /** Einladungsseite des internen Tests, öffnet sich nur für freigeschaltete Google-Adressen. */
-    static final String PLAY_LINK = "https://play.google.com/apps/internaltest/PLAYLINK";
+    static final String PLAY_LINK = "https://play.google.com/apps/internaltest/4699630137947462256";
     private static final String ACTION = "de.hitzler.bildwerk.UMZUG";
     private static final int EVERY_DAYS = 2;
 
